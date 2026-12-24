@@ -2,6 +2,7 @@ const Block = require('../models/Block');
 const Follow = require('../models/Follow');
 const Post = require('../models/Post');
 const User = require('../models/User');
+const { notifyOnce } = require('../services/notificationService');
 const {
   PUBLIC_FIELDS, pair, isBlocked, blockedIds, followingIds, followerIds, friendIds, relationWith, describePeople,
 } = require('../services/relationService');
@@ -72,11 +73,13 @@ const follow = async (req, res) => {
   const person = await findPerson(req);
   if (await isBlocked(req.user.id, person._id)) throw new HttpError(400, 'Unblock this person first.');
   // Following twice changes nothing.
-  await Follow.updateOne(
+  const { upsertedCount } = await Follow.updateOne(
     { from: req.user.id, to: person._id },
     { $setOnInsert: { status: person.isPrivate ? 'pending' : 'accepted' } },
     { upsert: true }
   );
+  // Requests to private accounts have their own list.
+  if (upsertedCount && !person.isPrivate) await notifyOnce({ to: person._id, from: req.user.id, kind: 'follow' });
   await sendRelation(req, res);
 };
 
@@ -92,6 +95,7 @@ const acceptRequest = async (req, res) => {
     { $set: { status: 'accepted' } }
   );
   if (!accepted) throw new HttpError(404, 'That request is no longer there.');
+  await notifyOnce({ to: accepted.from, from: req.user.id, kind: 'accepted' });
   await sendRelation(req, res);
 };
 

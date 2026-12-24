@@ -104,7 +104,7 @@ export function EditProfileSheet({ visible, onClose }: { visible: boolean; onClo
 }
 
 /** Picks a new photo and saves it straight away, separately from the form. */
-function PhotoPicker({ name }: { name: string }) {
+export function PhotoPicker({ name }: { name: string }) {
   const { c } = useTheme();
   const user = useUser();
   const { updateUser } = useSession();

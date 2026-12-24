@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SystemUI from 'expo-system-ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import { Appearance, useColorScheme } from 'react-native';
-import { darkColors, lightColors, tints, type Colors } from './tokens';
+import { darkColors, lightColors, tintOn, type Colors } from './tokens';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -13,7 +13,9 @@ type Theme = {
   /** Changes this device only. Use `useSession().updateUser({ theme })` too, to save it on the account. */
   setMode: (mode: ThemeMode) => void;
   tint: (index: number) => string;
-  /** Readable text/icon color for a tint. */
+  /** Icon and text color on top of a tint. */
+  onTint: (index: number) => string;
+  /** The tint as text or an icon on a panel. */
   tintText: (index: number) => string;
 };
 
@@ -48,8 +50,9 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       dark,
       mode,
       setMode,
-      tint: (i) => tints[Math.abs(i) % tints.length],
-      tintText: (i) => c.tintText[Math.abs(i) % tints.length],
+      tint: (i) => tintOn(dark, i).fill,
+      onTint: (i) => tintOn(dark, i).on,
+      tintText: (i) => c.tintText[Math.abs(i) % c.tintText.length],
     };
   }, [dark, mode, setMode]);
 

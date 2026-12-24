@@ -10,6 +10,8 @@ const app = require('../app');
 const User = require('../models/User');
 const Post = require('../models/Post');
 const Task = require('../models/Task');
+const Moment = require('../models/Moment');
+const Notification = require('../models/Notification');
 const Series = require('../models/Series');
 const Follow = require('../models/Follow');
 const Block = require('../models/Block');
@@ -24,7 +26,7 @@ after(async () => {
   await mongoose.disconnect();
   await mongo?.stop();
 });
-beforeEach(() => Promise.all([User.deleteMany(), Task.deleteMany(), Post.deleteMany(), Series.deleteMany(), Follow.deleteMany(), Block.deleteMany()]));
+beforeEach(() => Promise.all([User.deleteMany(), Task.deleteMany(), Post.deleteMany(), Series.deleteMany(), Follow.deleteMany(), Block.deleteMany(), Moment.deleteMany(), Notification.deleteMany()]));
 
 const signUp = async (username) => {
   const profile = { firstName: 'Test', lastName: 'User', username, email: `${username}@example.com` };
@@ -67,7 +69,7 @@ test('every private endpoint needs a token, and users cannot be listed', async (
   for (const [method, path] of [
     ['get', '/users/me'], ['put', `/users/${id}`], ['delete', `/users/${id}`],
     ['get', '/tasks'], ['put', `/tasks/${id}`], ['delete', `/tasks/${id}`],
-    ['get', '/series'], ['put', `/series/${id}`], ['get', '/posts'], ['get', '/people?q=ana'], ['get', `/people/${id}`], ['post', `/people/${id}/follow`], ['post', '/upload'],
+    ['get', '/series'], ['put', `/series/${id}`], ['get', '/posts'], ['get', '/people?q=ana'], ['get', `/people/${id}`], ['post', `/people/${id}/follow`], ['post', '/upload'], ['get', '/notifications'], ['post', '/notifications/read'],
   ]) {
     await request(app)[method](`/api${path}`).expect(401);
   }
@@ -315,7 +317,7 @@ test('one post can hold several finished tasks and follows their changes', async
   const pending = await makeTask(ana);
   const theirs = await done(bo, {});
 
-  const create = (taskIds, more) => ana.api('post', '/posts/group', { taskIds, ...more });
+  const create = (taskIds, more) => ana.api('post', '/posts/group', { taskIds, timeZone: 'Asia/Manila', ...more });
   for (const ids of [[], 'x', [{ $ne: 1 }], [pending._id], [theirs._id], [run._id, theirs._id]]) await create(ids).expect(400);
   await create([run._id], { caption: 'x'.repeat(1001) }).expect(400);
   await create([run._id], { audience: 'nobody' }).expect(400);
@@ -335,7 +337,7 @@ test('one post can hold several finished tasks and follows their changes', async
   assert.deepEqual(shown.images, ['c.jpg', 'a.jpg']);
 
   await bo.api('put', `/posts/${post._id}`, { caption: 'hacked' }).expect(404);
-  await ana.api('put', `/posts/${post._id}`, { taskIds: [run._id, cook._id], caption: 'Hi', audience: 'friends' }).expect(200);
+  await ana.api('put', `/posts/${post._id}`, { taskIds: [run._id, cook._id], timeZone: 'Asia/Manila', caption: 'Hi', audience: 'friends' }).expect(200);
   assert.equal(await seen(), undefined);
   await ana.api('put', `/posts/${post._id}`, { audience: 'everyone' }).expect(200);
   shown = await seen();
@@ -443,6 +445,70 @@ test('an existing task can start repeating, and bad rules are refused', async ()
   await bo.api('delete', `/series/${body.series._id}`).expect(404);
 });
 
+test('moments reach friends only, and streaks count days both people shared', async () => {
+  const [ana, bo, cy] = [await signUp('ana'), await signUp('bo'), await signUp('cy')];
+  await ana.api('post', `/people/${bo.id}/follow`).expect(200);
+  await bo.api('post', `/people/${ana.id}/follow`).expect(200);
+  await cy.api('post', `/people/${ana.id}/follow`).expect(200); // a follower, not a friend
+  const day = (ago) => new Date(Date.now() - ago * 86400000).toISOString().slice(0, 10);
+  const image = 'https://example.com/a.jpg';
+  const task = await makeTask(ana);
+  const share = (body) => ana.api('post', '/moments', { taskId: task._id, image, date: day(0), ...body });
+
+  const moment = (await share({ note: ' Page 12 ' }).expect(201)).body;
+  assert.equal(moment.taskTitle, 'Read');
+  assert.equal(moment.note, 'Page 12');
+  await share({ image: undefined }).expect(400);
+  await share({ image: 'javascript:alert(1)' }).expect(400);
+  await share({ date: day(9) }).expect(400);
+  await share({ note: 'x'.repeat(81) }).expect(400);
+  await bo.api('post', '/moments', { taskId: task._id, image, date: day(0) }).expect(404);
+
+  const seen = async (user) => (await user.api('get', `/moments?date=${day(0)}`).expect(200)).body;
+  const [self, friend] = await seen(bo);
+  assert.equal(self.user.username, 'bo');
+  assert.equal(friend.moments[0]._id, moment._id);
+  assert.equal(friend.user.email, undefined);
+  assert.deepEqual((await seen(cy)).map((p) => p.user.username), ['cy']);
+
+  // Yesterday and the day before for both; today only Ana so far, which keeps the streak
+  const past = (userId, ago) => ({ userId, taskId: task._id, taskTitle: 'x', category: 'self', image, date: day(ago), createdAt: new Date(Date.now() - ago * 86400000) });
+  await Moment.create([1, 2, 4].flatMap((ago) => [past(ana.id, ago), past(bo.id, ago)]));
+  assert.equal((await seen(bo))[1].streak, 2);
+  await Moment.create(past(bo.id, 0));
+  assert.equal((await seen(ana))[1].streak, 3);
+
+  await bo.api('delete', `/moments/${moment._id}`).expect(404);
+  await ana.api('delete', `/moments/${moment._id}`).expect(200);
+  await ana.api('post', `/people/${bo.id}/block`).expect(200);
+  assert.equal((await seen(bo)).length, 1);
+});
+
+test('a post only combines tasks finished on the same day', async () => {
+  const ana = await signUp('ana');
+  const finish = async (completedAt) => {
+    const task = await makeTask(ana);
+    await ana.api('put', `/tasks/${task._id}`, { status: 'completed', completedAt }).expect(200);
+    return task._id;
+  };
+  // In Manila (UTC+8) the first two are December 22 and the third is December 23
+  const early = await finish('2026-12-21T17:00:00Z');
+  const late = await finish('2026-12-22T15:00:00Z');
+  const next = await finish('2026-12-22T17:00:00Z');
+  const create = (taskIds, timeZone = 'Asia/Manila') => ana.api('post', '/posts/group', { taskIds, timeZone });
+
+  const mixed = await create([late, next]).expect(400);
+  assert.equal(mixed.body.message, 'A post can only have tasks from one day');
+  const post = (await create([early, late]).expect(201)).body; // an earlier day is fine
+  await create([late, next], 'UTC').expect(201);
+  await create([early, late], 'Nowhere/Land').expect(400);
+  await create([early, late], null).expect(400);
+
+  const edit = (body) => ana.api('put', `/posts/${post._id}`, body);
+  await edit({ taskIds: [early, late, next], timeZone: 'Asia/Manila' }).expect(400);
+  await edit({ caption: 'Tuesday' }).expect(200);
+});
+
 test('posts can have a song and a place, and songs only link to Apple', async () => {
   const ana = await signUp('ana');
   const task = await makeTask(ana);
@@ -485,9 +551,116 @@ test('posts can have a song and a place, and songs only link to Apple', async ()
   assert.equal(cleared.song, undefined);
   assert.equal(cleared.place, undefined);
 
-  const group = (await ana.api('post', '/posts/group', { taskIds: [task._id], song, place: 'Cebu' }).expect(201)).body;
+  // A Journal entry keeps its own song, shared or not
+  const entry = (body) => ana.api('put', `/tasks/${task._id}`, body);
+  await entry({ setPublic: false }).expect(200);
+  assert.deepEqual((await entry({ song, place: 'Home' }).expect(200)).body.song, song);
+  await entry({ song: { ...song, start: 25 } }).expect(400);
+  await entry({ song: { ...song, preview: 'https://evil.example/a' } }).expect(400);
+  await entry({ setPublic: true }).expect(200);
+  let shared = await Post.findOne({ taskId: task._id }).lean();
+  assert.deepEqual(shared.song, song);
+  assert.equal(shared.place, 'Home');
+  // Changing the post changes the entry, and the other way around
+  await ana.api('put', `/posts/${shared._id}`, { place: 'Park' }).expect(200);
+  assert.equal((await Task.findById(task._id)).place, 'Park');
+  await entry({ song: null }).expect(200);
+  shared = await Post.findOne({ taskId: task._id }).lean();
+  assert.equal(shared.song, undefined);
+  assert.equal(shared.place, 'Park');
+  // A song from before entries had them stays through edits
+  await Task.collection.updateOne({ taskTitle: 'Read more' }, { $unset: { song: 1 } });
+  await Post.updateOne({ _id: shared._id }, { $set: { song } });
+  await entry({ description: 'Hi' }).expect(200);
+  assert.deepEqual((await Post.findById(shared._id).lean()).song, song);
+
+  const group = (await ana.api('post', '/posts/group', { taskIds: [task._id], timeZone: 'Asia/Manila', song, place: 'Cebu' }).expect(201)).body;
   assert.deepEqual(group.song, song);
+  // Each task keeps its own notes, apart from the post's caption
+  assert.equal(group.tasks[0].description, 'Hi');
+  assert.equal(group.description, '');
+  await entry({ description: 'Bye' }).expect(200);
+  const after = await Post.findById(group._id).lean();
+  assert.equal(after.tasks[0].description, 'Bye');
+  // Posts from before notes were kept show them too
+  await Post.updateOne({ _id: group._id }, { $unset: { 'tasks.0.description': 1 } });
+  const listed = (await ana.api('get', '/posts').expect(200)).body.find((p) => p._id === group._id);
+  assert.equal(listed.tasks[0].description, 'Bye');
+  assert.equal(after.description, '');
   assert.equal(group.place, 'Cebu');
+});
+
+test('notifications cover follows, likes, comments and moments, and drop what was undone', async () => {
+  const [ana, bo] = [await signUp('ana'), await signUp('bo')];
+  const list = async (user) => (await user.api('get', '/notifications').expect(200)).body;
+  const kinds = async (user) => (await list(user)).map((n) => n.kind);
+
+  await bo.api('post', `/people/${ana.id}/follow`).expect(200);
+  await bo.api('post', `/people/${ana.id}/follow`).expect(200); // twice changes nothing
+  const post = (await share(ana))._id;
+  const like = (user) => user.api('post', `/posts/${post}/like`).expect(200);
+  await like(bo);
+  await like(ana); // your own likes and comments don't count
+  await ana.api('post', `/posts/${post}/comment`, { comment: 'Mine' }).expect(200);
+  await bo.api('post', `/posts/${post}/comment`, { comment: 'n'.repeat(300) }).expect(200);
+
+  const [comment, liked, followed] = await list(ana);
+  assert.deepEqual([comment.kind, liked.kind, followed.kind], ['comment', 'like', 'follow']);
+  assert.equal(comment.from.username, 'bo');
+  assert.equal(comment.from.email, undefined);
+  assert.equal(comment.postId, String(post));
+  assert.equal(comment.title, 'Read');
+  assert.equal(comment.text.length, 70);
+  assert.equal(comment.read, false);
+  await bo.api('post', '/notifications/read').expect(200); // only touches Bo's
+  assert.equal((await list(ana))[0].read, false);
+  await ana.api('post', '/notifications/read').expect(200);
+  assert.ok((await list(ana)).every((n) => n.read));
+
+  // Taking a like back and liking again doesn't notify again
+  await like(bo);
+  assert.deepEqual(await kinds(ana), ['comment', 'follow']);
+  await like(bo);
+  assert.ok((await list(ana)).every((n) => n.read));
+
+  // Moments reach friends
+  await ana.api('post', `/people/${bo.id}/follow`).expect(200);
+  const task = await makeTask(ana);
+  const body = { taskId: task._id, image: 'https://example.com/a.jpg', date: new Date().toISOString().slice(0, 10) };
+  const moment = (await ana.api('post', '/moments', body).expect(201)).body;
+  assert.deepEqual(await kinds(bo), ['moment', 'follow']);
+  assert.equal((await list(bo))[0].image, body.image);
+  await ana.api('delete', `/moments/${moment._id}`).expect(200);
+  assert.deepEqual(await kinds(bo), ['follow']);
+
+  // Social interactions off hides likes and comments
+  await ana.api('put', `/users/${ana.id}`, { notificationSettings: { enabled: true, taskReminders: true, socialInteractions: false, ringtone: 'default' } }).expect(200);
+  assert.deepEqual(await kinds(ana), ['follow']);
+
+  await ana.api('post', `/people/${bo.id}/block`).expect(200);
+  assert.deepEqual(await kinds(ana), []);
+  await bo.api('delete', `/users/${bo.id}`).expect(200);
+  assert.equal(await Notification.countDocuments({ $or: [{ from: bo.id }, { to: bo.id }] }), 0);
+});
+
+test('accepting a request tells the person who asked', async () => {
+  const [ana, bo] = [await signUp('ana'), await signUp('bo')];
+  await ana.api('put', `/users/${ana.id}`, { isPrivate: true }).expect(200);
+  await bo.api('post', `/people/${ana.id}/follow`).expect(200);
+  assert.deepEqual((await ana.api('get', '/notifications').expect(200)).body, []); // it's in their requests
+  await ana.api('post', `/people/${bo.id}/accept`).expect(200);
+  const [told] = (await bo.api('get', '/notifications').expect(200)).body;
+  assert.deepEqual([told.kind, told.from.username], ['accepted', 'ana']);
+});
+
+test('only new accounts are asked to set up their profile, once', async () => {
+  const ana = await signUp('ana');
+  const me = async () => (await ana.api('get', '/users/me').expect(200)).body;
+  assert.equal((await me()).onboarded, false);
+  await ana.api('put', `/users/${ana.id}`, { onboarded: true }).expect(200);
+  assert.equal((await me()).onboarded, true);
+  await User.updateOne({ _id: ana.id }, { $unset: { onboarded: 1 } }); // from before setup existed
+  assert.equal((await me()).onboarded, undefined);
 });
 
 test('repeated failed logins are slowed down', async () => {

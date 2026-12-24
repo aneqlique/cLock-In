@@ -5,6 +5,18 @@ const isDateString = (value) => {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 };
 
+// A moment's calendar day in the user's time zone, e.g. "Asia/Manila"
+const dayIn = (date, timeZone) => new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' }).format(date);
+const isTimeZone = (value) => {
+  if (typeof value !== 'string' || !value) return false;
+  try {
+    dayIn(new Date(), value);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 // 1 = Monday … 7 = Sunday, the same numbering Dart uses.
 const isoWeekday = (dateString) => new Date(`${dateString}T00:00:00Z`).getUTCDay() || 7;
 
@@ -14,4 +26,4 @@ const dateField = (options = {}) => ({
   ...options,
 });
 
-module.exports = { isDateString, isoWeekday, dateField };
+module.exports = { isDateString, isTimeZone, dayIn, isoWeekday, dateField };

@@ -1,10 +1,12 @@
-import { Tabs } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { Tabs, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { NavPanel, type NavItem } from '@/components/NavPanel';
 import { syncReminders } from '@/lib/notifications';
 import { useClockTasks, useSeries } from '@/state/data';
 import { useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
+import { WidgetSync } from '@/widgets/WidgetSync';
 
 const ITEMS: NavItem[] = [
   { name: 'index', label: 'Clock', icon: 'schedule' },
@@ -23,26 +25,39 @@ function useReminderSync() {
   }, [data, clockTasks, series, notificationSettings]);
 }
 
+/** Tapping a reminder opens the Clock, which asks about tasks that are over. */
+function useReminderTaps() {
+  const router = useRouter();
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener(() => router.navigate('/'));
+    return () => sub.remove();
+  }, [router]);
+}
+
 export default function TabsLayout() {
   const { c } = useTheme();
   useReminderSync();
+  useReminderTaps();
   return (
-    <Tabs
-      screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: c.bg } }}
-      tabBar={({ state, navigateToTab }) => (
-        <NavPanel
-          items={ITEMS}
-          active={state.routes[state.index].name}
-          onSelect={(name) => {
-            const route = state.routes.find((r) => r.name === name);
-            if (route) navigateToTab(route.key);
-          }}
-        />
-      )}
-    >
-      {ITEMS.map((i) => (
-        <Tabs.Screen key={i.name} name={i.name} options={{ title: i.label }} />
-      ))}
-    </Tabs>
+    <>
+      <WidgetSync />
+      <Tabs
+        screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: c.bg } }}
+        tabBar={({ state, navigateToTab }) => (
+          <NavPanel
+            items={ITEMS}
+            active={state.routes[state.index].name}
+            onSelect={(name) => {
+              const route = state.routes.find((r) => r.name === name);
+              if (route) navigateToTab(route.key);
+            }}
+          />
+        )}
+      >
+        {ITEMS.map((i) => (
+          <Tabs.Screen key={i.name} name={i.name} options={{ title: i.label }} />
+        ))}
+      </Tabs>
+    </>
   );
 }

@@ -55,6 +55,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Visual day planner.** Every task is a colored arc on a 24-hour dial, marked with its title or category icon.
 - **A clock with a face.** The cLock-In creature lives in the middle of the dial, and the hands on its nose show the real time. It's sand by day, blue in the evening and dark at night, and turns green when everything is done. Prefer it plain? Switch to the **classic** dial.
 - **"Right now" card.** Shows the current task, the time left, a **Mark done** button and a camera button to **add photos while you're at it**, or your free time and what's next.
+- **"Did you finish this?"** When a task's time is over and it isn't marked done, the app asks, and a notification can too. Marking a task done before it starts asks first.
 - **Tap an arc to edit it.** The dial and the task list stay in sync.
 - **Daily progress.** A greeting, today's date, and a "3 of 5 done" progress bar.
 - **Smart task list.**
@@ -72,19 +73,20 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 
 ### Custom categories
 - Comes with **School, Work, Self and House**. Add your own, up to 12 in total.
-- Pick from **8 muted color tints** and **16 icons**. Rename, recolor and reorder categories at any time.
+- Pick from **3 colors** (brown, dark green and olive) and **16 icons**. Rename, recolor and reorder categories at any time.
 - Renaming or recoloring updates every task instantly, without editing the tasks.
 - Deleting a category asks where to move its tasks, so nothing is ever lost.
 
 ### Journal
 - Every completed task becomes a **journal entry**, grouped by the day you finished it.
-- **Swipeable week view** with dots on days that have entries, plus a calendar picker for any date.
+- **Swipeable week view** with dots on days that have entries, plus a **month view** where each day shows its latest photo or category. Tap a day to see its entries.
 - **Search across all entries** by title, category, notes, time or date.
 - Add up to **10 photos per entry** (stored on Cloudinary), edit details, or delete. Photos are shrunk and stripped of location data before they are uploaded.
+- Give an entry a **song** and a **place**. They come along when you share it.
 - **Share** any entry with everyone or just friends, or keep it to yourself.
 
 ### Feed
-- **One post, several tasks.** Pick finished tasks and they become one post with all their photos, categories and times.
+- **One post, several tasks.** Pick finished tasks from the same day and they become one post with all their photos, notes, categories and times. The task whose photo is showing moves to the top of the list with its notes.
 - **Choose who sees each post:** everyone, friends or only you.
 - **Add a song** from Apple's iTunes search and pick the 5, 10, 15 or 30 seconds to play. It plays while the post is on screen, with a **mute button** the app remembers.
 - **Add a place** by typing it, or pick a suggested name for where you are. Only the name is saved, never coordinates.
@@ -93,13 +95,29 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Double-tap to like**, with an animated heart, and like counts.
 - **Comments**, in a sheet that opens over the feed.
 
+### Moments
+- **Show friends what you're doing right now.** Send a photo of the current task from the "Right now" card, with a short note. The photo is also kept in the task's journal entry.
+- Only **friends** see moments, for 7 days, in a row on top of the Feed. There's no daily limit.
+- Swipe left or right through a friend's moments, then on to the next friend's.
+- **Streaks** count the days in a row on which you and a friend both shared one.
+
+### Home screen widgets
+- Three separate widgets for **iPhone and Android**: a **sticky-note to-do list**, the **cute clock** with your day on it, and the **latest moment** from a friend.
+- They update when you use the app, and now and then in the background. On iPhone, the clock's hand also moves by itself.
+- Logging out clears them.
+
 ### Friends
 - **Find people** by name or username, and open their profile.
 - **Follow** public accounts right away. Private accounts get a **follow request** to accept or decline.
 - When two people follow each other, they become **friends**.
 - Remove a follower, or **block** someone to hide you from each other everywhere.
 
+### Notifications
+- A **Notifications page**, opened from the bell on the Feed: follow requests, new followers, likes, comments and friends' moments. Tap one to open what it's about.
+- A red dot shows when something new is waiting.
+
 ### Profile & settings
+- **A short setup for new accounts:** photo and bio, categories, clock style and reminders. It can be skipped.
 - Your profile shows your photo, name, bio, and quick stats, with a **Shared** tab and an **Only mine** tab for entries nobody else can see.
 - A separate **Settings** page, opened from the gear icon.
 - **Public or private account.** Only followers you approve can see a private account's posts.
@@ -110,7 +128,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - Stays signed in between launches, with the session kept in the phone's secure storage.
 
 ### Design
-- Big rounded panels, circle buttons and soft paper grain, on a calm **cream / black / grey** palette with muted category tints.
+- Big rounded panels, circle buttons and soft paper grain, on a calm **white / beige / black** palette, with brown, dark green and olive as the only colors.
 - Springy buttons, light haptics, skeleton loading states and friendly empty states.
 - Uses the **Fustat** typeface throughout.
 - Built with accessibility in mind: readable contrast in both themes, large tap targets and screen-reader labels.
@@ -143,6 +161,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 | Server data | `@tanstack/react-query` (caching, optimistic updates) |
 | Animation & gestures | `react-native-reanimated`, `react-native-gesture-handler`, `expo-haptics` |
 | Drawing | `react-native-svg` (the dial and the creature) |
+| Widgets | `expo-widgets`, `@expo/ui`, `expo-background-task` |
 | Reminders | `expo-notifications` (scheduled on the device) |
 | Photos | `expo-image`, `expo-image-picker`, `expo-image-manipulator` |
 | Storage | `expo-secure-store` (session), `@react-native-async-storage/async-storage` (preferences) |
@@ -194,6 +213,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
   - **User:** profile, privacy, theme, time format, notification settings and custom categories.
   - **Task:** title, day, category key, time range, status, photos, public flag and reminder.
   - **Series:** the rule behind a repeating task: its days, start and end dates, and skipped days.
+  - **Notification:** what someone did, to which post or moment, and whether it was read. Removed after 60 days.
   - **Follow** and **Block:** who follows, asked to follow or blocked whom.
   - **Post:** a public copy of a shared task, plus likes and comments.
 - **Sharing:** setting a task as public creates or updates its Post, including a snapshot of the category's name, color and icon so every viewer sees it correctly.
@@ -253,12 +273,16 @@ cd clockin/app && npm test && npm run typecheck    # date, repeat and reminder r
 - [x] Friends: follows, requests, feed filters and blocking
 - [x] Photos during a task, posts with several tasks, and choosing who sees each post
 - [x] Songs and places on posts
+- [x] Moments and streaks
+- [x] Separate widgets for iPhone and Android
+- [x] Month view in the Journal, and check-ins for tasks whose time is over
+- [x] Notifications page, setup for new accounts and swipeable moments
 
 ### Next
 - [ ] **Share cards** for Instagram stories, and saving to the gallery
-- [ ] **Moments**: quick photos for friends only, with streaks
 - [ ] **Messages** between friends
-- [ ] **iPhone widgets**
+- [ ] **Tag friends** in posts
+- [ ] **Share button** on posts
 
 ### Later
 - [ ] **"Missed" view** for unfinished tasks from previous days

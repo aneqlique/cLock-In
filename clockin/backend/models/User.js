@@ -16,6 +16,8 @@ const userSchema = new mongoose.Schema({
   bio: { type: String, trim: true, maxlength: [160, 'Your bio can be up to 160 characters'], default: '' },
   // Private accounts don't show their posts to everyone
   isPrivate: { type: Boolean, default: false },
+  // False until a new account has been through its first setup. Older accounts don't have it.
+  onboarded: { type: Boolean },
   notificationSettings: {
     enabled: { type: Boolean, default: true },
     taskReminders: { type: Boolean, default: true },
@@ -37,7 +39,7 @@ const userSchema = new mongoose.Schema({
       { key: 'school', name: 'School', color: 0, icon: 'school' },
       { key: 'work', name: 'Work', color: 1, icon: 'work' },
       { key: 'self', name: 'Self', color: 2, icon: 'spa' },
-      { key: 'house', name: 'House', color: 3, icon: 'home' },
+      { key: 'house', name: 'House', color: 0, icon: 'home' },
     ],
   },
 }, {

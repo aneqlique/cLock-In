@@ -6,7 +6,7 @@ export type IconName = ComponentProps<typeof MaterialIcons>['name'];
 
 export const MAX_CATEGORIES = 12;
 export const MAX_CATEGORY_NAME = 20;
-export const TINT_COUNT = 8;
+export const TINT_COUNT = 3;
 
 /** Icons a category can use, keyed by the value stored on the backend. */
 export const CATEGORY_ICONS: Record<string, IconName> = {
@@ -34,7 +34,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { key: 'school', name: 'School', color: 0, icon: 'school' },
   { key: 'work', name: 'Work', color: 1, icon: 'work' },
   { key: 'self', name: 'Self', color: 2, icon: 'spa' },
-  { key: 'house', name: 'House', color: 3, icon: 'home' },
+  { key: 'house', name: 'House', color: 0, icon: 'home' },
 ];
 
 /** Stand-in for a key that isn't in the user's list: a tidy name and a stable tint. */

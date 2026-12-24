@@ -13,12 +13,14 @@ import { fullName } from './PersonRow';
 export type StatItem = { label: string; value?: number; onPress?: () => void };
 
 /** The big panel on top of a profile: photo, name, bio, numbers and buttons. */
-export function ProfileCard({ person, note, stats, children }: {
+export function ProfileCard({ person, note, stats, corner, children }: {
   person: Pick<Person, 'firstName' | 'lastName' | 'username' | 'profilePicture' | 'bio' | 'isPrivate'>;
   /** Small line under the username */
   note?: string;
   /** Rows of numbers */
   stats: StatItem[][];
+  /** Small button in the top right corner */
+  corner?: ReactNode;
   children?: ReactNode;
 }) {
   const { c } = useTheme();
@@ -26,6 +28,7 @@ export function ProfileCard({ person, note, stats, children }: {
   return (
     <Panel grain style={{ alignItems: 'center' }}>
       <Avatar uri={person.profilePicture} name={name} size={104} />
+      {corner && <View style={{ position: 'absolute', top: space.md, right: space.md }}>{corner}</View>}
       <Text variant="h1" center style={{ marginTop: space.md }}>{name}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         {person.isPrivate && (

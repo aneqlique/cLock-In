@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { Button, CircleButton, Segmented } from '@/components/buttons';
+import { CircleButton, Segmented } from '@/components/buttons';
 import { EmptyState, Skeleton } from '@/components/feedback';
 import { Panel } from '@/components/Panel';
 import { HeaderPanel } from '@/components/Screen';
@@ -64,6 +64,7 @@ export default function ProfileScreen() {
         top={
           <View style={{ gap: space.xs }}>
             <ProfileCard
+              corner={<CircleButton size={40} icon="edit" label="Edit profile" onPress={() => setEditing(true)} />}
               person={{ ...user, isPrivate: !!user.isPrivate }}
               stats={[
                 [
@@ -77,9 +78,7 @@ export default function ProfileScreen() {
                   { label: 'Following', value: counts?.following, onPress: open('following') },
                 ],
               ]}
-            >
-              <Button label="Edit profile" icon="edit" onPress={() => setEditing(true)} />
-            </ProfileCard>
+            />
             <Panel padded={false} style={{ padding: space.sm }}>
               <Segmented
                 value={tab}

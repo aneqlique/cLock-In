@@ -7,6 +7,8 @@ import { setToken, setUnauthorizedHandler } from '@/api/client';
 import { cancelReminders } from '@/lib/notifications';
 import type { User } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
+import { clearWidgets } from '@/widgets/update';
+import { TOKEN_KEY, USER_KEY } from './storage';
 
 type Session = {
   /** True until the saved session has been read. */
@@ -21,8 +23,6 @@ type Session = {
   refreshUser: () => Promise<void>;
 };
 
-const TOKEN_KEY = 'session_token';
-const USER_KEY = 'session_user';
 const SessionContext = createContext<Session | null>(null);
 
 function isExpired(token: string): boolean {
@@ -52,6 +52,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setUser(null);
     queries.clear();
     await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+    clearWidgets();
     await cancelReminders();
   }, [queries, setUser]);
 
@@ -70,6 +71,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
           setToken(token);
           setUser(JSON.parse(saved));
           refreshUser().catch(() => {}); // pick up changes made on another device
+        } else {
+          clearWidgets();
         }
       } catch {
         // Treat unreadable storage as signed out.

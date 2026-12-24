@@ -91,6 +91,7 @@ export function Toggle({ value, onChange, label, disabled }: { value: boolean; o
       trackColor={{ true: c.accent, false: c.outline }}
       thumbColor={value ? c.onAccent : '#FFFFFF'}
       ios_backgroundColor={c.outline}
+      style={{ alignSelf: 'center' }}
     />
   );
 }
@@ -179,7 +180,7 @@ function Picker({ onClose, onPick, value, title, mode, min, max }: Omit<Paramete
         display={mode === 'date' ? 'inline' : 'spinner'}
         locale={mode === 'time' ? (use24h ? 'en_GB' : 'en_US') : undefined}
         themeVariant={dark ? 'dark' : 'light'}
-        accentColor={mode === 'date' ? c.tintText[3] : undefined}
+        accentColor={mode === 'date' ? c.tintText[1] : undefined}
         onValueChange={(_, d) => setDraft(d)}
         style={{ alignSelf: 'center', width: '100%', height: mode === 'date' ? 340 : 200 }}
       />
