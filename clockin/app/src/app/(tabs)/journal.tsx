@@ -3,12 +3,13 @@ import { View } from 'react-native';
 import { errorMessage } from '@/api';
 import { Chip, CircleButton } from '@/components/buttons';
 import { EmptyState, Skeleton } from '@/components/feedback';
-import { Field, PickerSheet } from '@/components/fields';
+import { Field } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { HeaderPanel, Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { Columns, EntryGrid } from '@/features/journal/EntryGrid';
 import { JournalEntrySheet } from '@/features/journal/JournalEntrySheet';
+import { MonthCalendar } from '@/features/journal/MonthCalendar';
 import { matchesSearch } from '@/features/journal/search';
 import { WeekStrip } from '@/features/journal/WeekStrip';
 import { dateKey, formatDay, isSameDay } from '@/lib/dates';
@@ -24,7 +25,7 @@ export default function JournalScreen() {
   const { byKey } = useCategories();
   const [picked, setPicked] = useState<Date | null>(null); // null means today
   const [query, setQuery] = useState('');
-  const [picking, setPicking] = useState(false);
+  const [monthView, setMonthView] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<Task | null>(null);
 
@@ -35,10 +36,15 @@ export default function JournalScreen() {
         .sort((a, b) => (entryDate(b)?.getTime() ?? 0) - (entryDate(a)?.getTime() ?? 0)),
     [data]
   );
-  const marked = useMemo(
-    () => new Set(entries.map(entryDate).filter((d): d is Date => d !== null).map(dateKey)),
-    [entries]
-  );
+  const byDay = useMemo(() => {
+    const days = new Map<string, Task[]>();
+    for (const t of entries) {
+      const d = entryDate(t);
+      if (d) days.set(dateKey(d), [...(days.get(dateKey(d)) ?? []), t]);
+    }
+    return days;
+  }, [entries]);
+  const marked = useMemo(() => new Set(byDay.keys()), [byDay]);
 
   const searching = query.trim().length > 0;
   const day = picked ?? now;
@@ -63,7 +69,13 @@ export default function JournalScreen() {
         header={
           <HeaderPanel
             title="Journal"
-            right={<CircleButton icon="calendar-month" label="Pick a date" onPress={() => setPicking(true)} />}
+            right={
+              <CircleButton
+                icon={monthView ? 'view-week' : 'calendar-month'}
+                label={monthView ? 'Show the week' : 'Show the month'}
+                onPress={() => setMonthView(!monthView)}
+              />
+            }
           />
         }
       >
@@ -79,7 +91,12 @@ export default function JournalScreen() {
             right={searching && <CircleButton size={30} icon="close" label="Clear search" onPress={() => setQuery('')} />}
           />
         </Panel>
-        {!searching && <WeekStrip today={now} selected={day} onSelect={select} marked={marked} />}
+        {!searching &&
+          (monthView ? (
+            <MonthCalendar today={now} selected={day} onSelect={select} byDay={byDay} />
+          ) : (
+            <WeekStrip today={now} selected={day} onSelect={select} marked={marked} />
+          ))}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingHorizontal: space.lg }}>
           <View style={{ flex: 1 }}>
@@ -105,7 +122,6 @@ export default function JournalScreen() {
           <EmptyState icon="auto-stories" title="Your journal starts here" message="Complete a task on the Clock and it will appear here, ready for photos and notes." />
         )}
       </Screen>
-      <PickerSheet title="Pick a date" mode="date" open={picking} value={day} min={new Date(2020, 0, 1)} max={now} onClose={() => setPicking(false)} onPick={select} />
       <JournalEntrySheet task={open} onClose={() => setOpen(null)} />
     </>
   );

@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { api, errorMessage } from '@/api';
+import { api, errorMessage, type PostExtras } from '@/api';
 import { Badge, Button, CircleButton } from '@/components/buttons';
 import { CategoryChip } from '@/components/CategoryChip';
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { confirm, toast } from '@/components/feedback';
-import { ErrorNote, Field, FieldLabel, TimeField } from '@/components/fields';
+import { ErrorNote, Field, FieldLabel, Row, TimeField } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { ImageViewer } from '@/components/photos/ImageViewer';
 import { PhotoCarousel } from '@/components/photos/PhotoCarousel';
 import { Sheet } from '@/components/Sheet';
 import { AudiencePicker, AudienceSheet, sharingOf, sharingUpdate, useAudiences, useInGroupPost, type Sharing } from '@/features/social/audience';
+import { changedExtras, ExtrasPanel, extrasOf } from '@/features/social/extras';
+import { SongPill } from '@/features/social/SongPill';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
 import { formatDay, formatRange, parseRange, toHHmm } from '@/lib/dates';
@@ -40,6 +42,7 @@ type Draft = {
   saved: string[];
   added: NewPhoto[];
   sharing: Sharing;
+  extras: PostExtras;
 };
 
 const toDraft = (task: Task): Draft => {
@@ -53,6 +56,7 @@ const toDraft = (task: Task): Draft => {
     saved: task.images ?? [],
     added: [],
     sharing: sharingOf(task),
+    extras: extrasOf(task),
   };
 };
 
@@ -113,6 +117,7 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
         description: draft.notes.trim(),
         images,
         ...sharingUpdate(draft.sharing),
+        ...changedExtras(original.extras, draft.extras),
       });
       patchTask(task._id, updated);
       setEditing(false);
@@ -187,14 +192,14 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
       {editing ? (
         <EntryForm draft={draft} onChange={change} error={error} saving={busy === 'save'} />
       ) : (
-        <EntryDetails task={task} onAddPhotos={startEdit} />
+        <EntryDetails task={task} onEdit={startEdit} />
       )}
       <AudienceSheet visible={choosing} value={sharingOf(task)} onPick={share} onClose={() => setChoosing(false)} />
     </Sheet>
   );
 }
 
-function EntryDetails({ task, onAddPhotos }: { task: Task; onAddPhotos: () => void }) {
+function EntryDetails({ task, onEdit }: { task: Task; onEdit: () => void }) {
   const { c } = useTheme();
   const { width } = useWindowDimensions();
   const { byKey } = useCategories();
@@ -209,7 +214,7 @@ function EntryDetails({ task, onAddPhotos }: { task: Task; onAddPhotos: () => vo
       {images.length ? (
         <PhotoCarousel images={images} width={width - space.lg * 2} height={360} onPress={setViewing} />
       ) : (
-        <Tap haptic accessibilityLabel="Add photos" onPress={onAddPhotos}>
+        <Tap haptic accessibilityLabel="Add photos" onPress={onEdit}>
           <Panel tone="sand" grain style={{ alignItems: 'center', gap: space.sm }}>
             <View pointerEvents="none">
               <CircleButton icon="add" label="" color={c.sand} iconColor={c.onSand} />
@@ -225,9 +230,15 @@ function EntryDetails({ task, onAddPhotos }: { task: Task; onAddPhotos: () => vo
           <CategoryChip category={byKey(task.category)} />
           <Badge icon="schedule" label={formatRange(task.timeRange, use24h)} color={c.circle} />
           {date && <Badge icon="event" label={`${formatDay(date)}, ${date.getFullYear()}`} color={c.circle} />}
+          {!!task.place && <Badge icon="place" label={task.place} color={c.circle} />}
           {(task.setPublic || !inPost) && <Badge icon={shared.icon} label={shared.label} color={task.setPublic ? undefined : c.circle} />}
           {inPost && <Badge icon="collections" label="In a post" />}
         </View>
+        {task.song ? (
+          <SongPill song={task.song} id={`entry:${task._id}`} loop />
+        ) : (
+          <Row icon="music-note" title="Add a song" hint="Pick the part that plays" onPress={onEdit} />
+        )}
       </Panel>
       <Panel tone="soft" style={{ gap: space.sm }}>
         <Text variant="label" muted>Notes</Text>
@@ -248,6 +259,7 @@ function EntryForm({ draft, onChange, error, saving }: {
       <Panel>
         <PhotoEditor saved={draft.saved} added={draft.added} onChange={(saved, added) => onChange({ saved, added })} disabled={saving} />
       </Panel>
+      <ExtrasPanel value={draft.extras} onChange={(extras) => onChange({ extras })} />
       <Panel style={{ gap: space.lg }}>
         <Field label="Title" value={draft.title} onChangeText={(title) => onChange({ title })} autoCapitalize="sentences" />
         <View>
