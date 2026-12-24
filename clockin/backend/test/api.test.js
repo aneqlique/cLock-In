@@ -663,6 +663,46 @@ test('only new accounts are asked to set up their profile, once', async () => {
   assert.equal((await me()).onboarded, undefined);
 });
 
+test('friends see what kind of thing you are doing, never the task, and it can be turned off', async () => {
+  const ana = await signUp('ana');
+  const bo = await signUp('bo');
+  const cy = await signUp('cy');
+  const statusFor = async (user) => (await user.api('get', `/people/${ana.id}`).expect(200)).body.status;
+  await bo.api('post', `/people/${ana.id}/follow`).expect(200);
+  await cy.api('post', `/people/${ana.id}/follow`).expect(200);
+  await ana.api('post', `/people/${bo.id}/follow`).expect(200);
+  assert.equal(await statusFor(bo), null); // no time zone yet
+  await ana.api('put', `/users/${ana.id}`, { timeZone: 'Mars/Base' }).expect(400);
+  await ana.api('put', `/users/${ana.id}`, { timeZone: 'UTC' }).expect(200);
+  assert.equal((await statusFor(bo)).category, null);
+  assert.equal((await statusFor(bo)).character, 'boy');
+  await ana.api('put', `/users/${ana.id}`, { character: 'cat' }).expect(400);
+  assert.equal((await ana.api('put', `/users/${ana.id}`, { character: 'girl' }).expect(200)).body.character, 'girl');
+  assert.equal((await statusFor(bo)).character, 'girl');
+
+  const today = new Date().toISOString().slice(0, 10);
+  const task = (await ana.api('post', '/tasks', { ...newTask, taskTitle: 'Secret', category: 'work', timeRange: '00:00-00:00', date: today }).expect(201)).body;
+  assert.deepEqual((await statusFor(bo)).category, { key: 'work', name: 'Work' });
+  assert.equal(await statusFor(cy), null); // follows, but isn't a friend
+  const row = (await bo.api('get', `/moments?date=${today}`).expect(200)).body;
+  assert.equal(row.find((p) => p.user._id === ana.id).status.category.key, 'work');
+  assert.ok(!JSON.stringify(row).includes('Secret') && !JSON.stringify(row).includes('timeZone'));
+
+  await ana.api('put', `/tasks/${task._id}`, { status: 'completed' }).expect(200);
+  const done = await statusFor(bo);
+  assert.equal(done.category, null);
+  assert.equal(done.allDone, true);
+
+  // A repeating task counts before its owner opens the app that day
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  await ana.api('delete', `/tasks/${task._id}`).expect(200);
+  await Series.create({ user: ana.id, taskTitle: 'Study', category: 'school', timeRange: '00:00-00:00', days: [1, 2, 3, 4, 5, 6, 7], startDate: yesterday });
+  assert.equal((await statusFor(bo)).category.key, 'school');
+
+  await ana.api('put', `/users/${ana.id}`, { shareStatus: false }).expect(200);
+  assert.equal(await statusFor(bo), null);
+});
+
 test('repeated failed logins are slowed down', async () => {
   let last;
   for (let i = 0; i < 25; i++) {

@@ -21,6 +21,9 @@ const EDITABLE_FIELDS = [
   'timeFormat',
   'categories',
   'onboarded',
+  'shareStatus',
+  'character',
+  'timeZone',
 ];
 const MIN_PASSWORD_LENGTH = 6;
 

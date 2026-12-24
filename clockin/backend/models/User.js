@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { isTimeZone } = require('../utils/dates');
 
 const userSchema = new mongoose.Schema({
   firstName: { type: String, required: true },
@@ -16,6 +17,12 @@ const userSchema = new mongoose.Schema({
   bio: { type: String, trim: true, maxlength: [160, 'Your bio can be up to 160 characters'], default: '' },
   // Private accounts don't show their posts to everyone
   isPrivate: { type: Boolean, default: false },
+  // Friends see what kind of thing you're doing, never the task
+  shareStatus: { type: Boolean, default: true },
+  // Which version of the character they picked
+  character: { type: String, enum: ['boy', 'girl'], default: 'boy' },
+  // Where the phone is, to know which task is happening now
+  timeZone: { type: String, validate: { validator: (v) => !v || isTimeZone(v), message: 'Invalid time zone' } },
   // False until a new account has been through its first setup. Older accounts don't have it.
   onboarded: { type: Boolean },
   notificationSettings: {
