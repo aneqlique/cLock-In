@@ -25,7 +25,7 @@ const isTimeZone = (value) => {
   }
 };
 
-// 1 = Monday … 7 = Sunday, the same numbering Dart uses.
+// 1 = Monday … 7 = Sunday
 const isoWeekday = (dateString) => new Date(`${dateString}T00:00:00Z`).getUTCDay() || 7;
 
 const dateField = (options = {}) => ({
