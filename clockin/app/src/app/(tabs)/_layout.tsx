@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { Tabs, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { NavPanel, type NavItem } from '@/components/NavPanel';
+import { reselectTab } from '@/lib/reselect';
 import { syncReminders } from '@/lib/notifications';
 import { useClockTasks, useSeries } from '@/state/data';
 import { useUser } from '@/state/session';
@@ -48,6 +49,7 @@ export default function TabsLayout() {
             items={ITEMS}
             active={state.routes[state.index].name}
             onSelect={(name) => {
+              if (name === state.routes[state.index].name) return reselectTab();
               const route = state.routes.find((r) => r.name === name);
               if (route) navigateToTab(route.key);
             }}

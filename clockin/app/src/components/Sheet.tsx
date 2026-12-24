@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardAvoidingView, KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -58,11 +58,14 @@ export function Sheet(props: Props) {
 function Body({ onClose, title, action, headerRight, footer, scroll = true, full, children }: Props & { full: boolean }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  // Full sheets reach the status bar on Android; on iOS they start below it
+  const top = full && Platform.OS === 'android' ? insets.top : 0;
   const bottom = Math.max(insets.bottom, space.lg);
   const content = scroll ? (
     <ScrollView
-      style={{ flexGrow: full ? 1 : 0, flexShrink: 1 }}
-      contentContainerStyle={{ padding: space.lg, paddingBottom: footer ? space.lg : bottom, gap: space.xs }}
+      // Reaches up behind the title panel, so its round corners don't sit on a plain background
+      style={{ flexGrow: full ? 1 : 0, flexShrink: 1, marginTop: -radius.lg }}
+      contentContainerStyle={{ padding: space.lg, paddingTop: space.lg + radius.lg, paddingBottom: footer ? space.lg : bottom, gap: space.xs }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       showsVerticalScrollIndicator={false}
@@ -86,7 +89,7 @@ function Body({ onClose, title, action, headerRight, footer, scroll = true, full
           borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, overflow: 'hidden',
         }}
       >
-        <View style={{ margin: space.sm, marginBottom: 0, padding: 10, borderRadius: radius.lg, backgroundColor: c.panel, flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ zIndex: 1, margin: space.sm, marginTop: space.sm + top, marginBottom: 0, padding: 10, borderRadius: radius.lg, backgroundColor: c.panel, flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ minWidth: 76, alignItems: 'flex-start' }}>
             <CircleButton icon="close" label="Close" size={44} onPress={onClose} />
           </View>
