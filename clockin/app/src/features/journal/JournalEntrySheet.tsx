@@ -1,0 +1,266 @@
+import { useState } from 'react';
+import { useWindowDimensions, View } from 'react-native';
+import { api, errorMessage } from '@/api';
+import { Badge, Button, CircleButton } from '@/components/buttons';
+import { CategoryChip } from '@/components/CategoryChip';
+import { CategoryPicker } from '@/components/CategoryPicker';
+import { confirm, toast } from '@/components/feedback';
+import { ErrorNote, Field, FieldLabel, Row, TimeField, Toggle } from '@/components/fields';
+import { Panel } from '@/components/Panel';
+import { ImageViewer } from '@/components/photos/ImageViewer';
+import { PhotoCarousel } from '@/components/photos/PhotoCarousel';
+import { Sheet } from '@/components/Sheet';
+import { Tap } from '@/components/Tap';
+import { Text } from '@/components/Text';
+import { formatDay, formatRange, parseRange, toHHmm } from '@/lib/dates';
+import { entryDate } from '@/lib/tasks';
+import type { Task } from '@/lib/types';
+import { useCategories, usePatchTask, useRefreshTasks, useTasks } from '@/state/data';
+import { useUse24h, useUser } from '@/state/session';
+import { useTheme } from '@/theme/ThemeProvider';
+import { radius, space } from '@/theme/tokens';
+import { PhotoEditor, type NewPhoto } from './PhotoEditor';
+
+type Props = { task: Task | null; startEditing?: boolean; onClose: () => void };
+
+/** View, edit, share or delete a finished task. Null `task` means closed. */
+export function JournalEntrySheet({ task, startEditing = false, onClose }: Props) {
+  if (!task) return null;
+  return <Entry key={task._id} initial={task} startEditing={startEditing} onClose={onClose} />;
+}
+
+type Draft = {
+  title: string;
+  category: string;
+  start: number;
+  end: number;
+  notes: string;
+  saved: string[];
+  added: NewPhoto[];
+  isPublic: boolean;
+};
+
+const toDraft = (task: Task): Draft => {
+  const [start, end] = parseRange(task.timeRange) ?? [540, 600];
+  return {
+    title: task.taskTitle,
+    category: task.category,
+    start,
+    end,
+    notes: task.description ?? '',
+    saved: task.images ?? [],
+    added: [],
+    isPublic: task.setPublic,
+  };
+};
+
+function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing: boolean; onClose: () => void }) {
+  const { data } = useTasks();
+  const patchTask = usePatchTask();
+  const refresh = useRefreshTasks();
+  // The cached copy is newer than the one the parent opened us with
+  const task = data?.find((t) => t._id === initial._id) ?? initial;
+
+  const [editing, setEditing] = useState(startEditing);
+  const [draft, setDraft] = useState(() => toDraft(task));
+  const [original, setOriginal] = useState(draft);
+  const [busy, setBusy] = useState<'save' | 'share' | 'delete' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const change = (patch: Partial<Draft>) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    setError(null);
+  };
+
+  const startEdit = () => {
+    const fresh = toDraft(task);
+    setDraft(fresh);
+    setOriginal(fresh);
+    setError(null);
+    setEditing(true);
+  };
+
+  const close = async () => {
+    if (busy) return;
+    if (!editing) return onClose();
+    const dirty = JSON.stringify(draft) !== JSON.stringify(original);
+    if (dirty && !(await confirm({ title: 'Discard changes?', message: "Your edits haven't been saved.", confirmLabel: 'Discard', destructive: true }))) return;
+    if (startEditing) onClose();
+    else setEditing(false);
+  };
+
+  const save = async () => {
+    if (busy) return;
+    if (!draft.title.trim()) return setError('Please enter a title.');
+    setBusy('save');
+    setError(null);
+    try {
+      let images = draft.saved;
+      if (draft.added.length) {
+        images = [...images, ...(await api.uploadImages(draft.added))];
+        // If the next step fails, trying again won't upload them twice
+        change({ saved: images, added: [] });
+      }
+      const timeChanged = draft.start !== original.start || draft.end !== original.end;
+      const updated = await api.updateTask(task._id, {
+        taskTitle: draft.title.trim(),
+        category: draft.category,
+        timeRange: timeChanged ? `${toHHmm(draft.start)}-${toHHmm(draft.end)}` : task.timeRange,
+        description: draft.notes.trim(),
+        images,
+        setPublic: draft.isPublic,
+      });
+      patchTask(task._id, updated);
+      setEditing(false);
+      void refresh();
+      toast(updated.setPublic ? 'Saved and shared to the feed' : 'Entry saved');
+      if (startEditing) onClose();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggleShare = async () => {
+    if (busy) return;
+    const next = !task.setPublic;
+    setBusy('share');
+    try {
+      patchTask(task._id, await api.updateTask(task._id, { setPublic: next }));
+      void refresh();
+      toast(next ? 'Shared to the feed' : 'Removed from the feed');
+    } catch (e) {
+      toast(`Couldn't update sharing. ${errorMessage(e)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const remove = async () => {
+    if (busy) return;
+    const ok = await confirm({ title: 'Delete entry?', message: 'This also removes it from the feed. It cannot be undone.', confirmLabel: 'Delete', destructive: true });
+    if (!ok) return;
+    setBusy('delete');
+    try {
+      await api.deleteTask(task._id);
+      patchTask(task._id, null);
+      void refresh();
+      toast('Entry deleted');
+      onClose();
+    } catch (e) {
+      setBusy(null);
+      toast(`Couldn't delete the entry. ${errorMessage(e)}`);
+    }
+  };
+
+  return (
+    <Sheet
+      visible
+      onClose={close}
+      title={editing ? 'Edit entry' : 'Journal entry'}
+      action={editing ? { label: 'Save', onPress: save, loading: busy === 'save' } : undefined}
+      headerRight={
+        editing ? undefined : (
+          <View style={{ flexDirection: 'row', gap: space.xs }}>
+            <CircleButton size={44} icon="edit" label="Edit" disabled={!!busy} onPress={startEdit} />
+            <CircleButton size={44} icon="delete-outline" label="Delete" disabled={!!busy} onPress={remove} />
+          </View>
+        )
+      }
+      footer={
+        editing ? undefined : (
+          <Button
+            label={task.setPublic ? 'Remove from feed' : 'Share to feed'}
+            icon={task.setPublic ? 'public-off' : 'public'}
+            variant={task.setPublic ? 'secondary' : 'primary'}
+            loading={busy === 'share'}
+            disabled={busy === 'delete'}
+            onPress={toggleShare}
+          />
+        )
+      }
+    >
+      {editing ? (
+        <EntryForm draft={draft} onChange={change} error={error} saving={busy === 'save'} />
+      ) : (
+        <EntryDetails task={task} onAddPhotos={startEdit} />
+      )}
+    </Sheet>
+  );
+}
+
+function EntryDetails({ task, onAddPhotos }: { task: Task; onAddPhotos: () => void }) {
+  const { c } = useTheme();
+  const { width } = useWindowDimensions();
+  const { byKey } = useCategories();
+  const use24h = useUse24h();
+  const [viewing, setViewing] = useState<number | null>(null);
+  const images = task.images ?? [];
+  const date = entryDate(task);
+  return (
+    <>
+      {images.length ? (
+        <PhotoCarousel images={images} width={width - space.lg * 2} height={360} onPress={setViewing} />
+      ) : (
+        <Tap haptic accessibilityLabel="Add photos" onPress={onAddPhotos}>
+          <Panel tone="sand" grain style={{ alignItems: 'center', gap: space.sm }}>
+            <View pointerEvents="none">
+              <CircleButton icon="add" label="" color={c.sand} iconColor={c.onSand} />
+            </View>
+            <Text variant="subtitle">Add photos</Text>
+            <Text variant="small" muted>Capture the moment</Text>
+          </Panel>
+        </Tap>
+      )}
+      <Panel style={{ gap: space.md }}>
+        <Text variant="h1">{task.taskTitle}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
+          <CategoryChip category={byKey(task.category)} />
+          <Badge icon="schedule" label={formatRange(task.timeRange, use24h)} color={c.circle} />
+          {date && <Badge icon="event" label={`${formatDay(date)}, ${date.getFullYear()}`} color={c.circle} />}
+          {task.setPublic ? <Badge icon="public" label="On the feed" /> : <Badge icon="lock-outline" label="Private" color={c.circle} />}
+        </View>
+      </Panel>
+      <Panel tone="soft" style={{ gap: space.sm }}>
+        <Text variant="label" muted>Notes</Text>
+        <Text muted={!task.description} selectable={!!task.description}>{task.description || 'No notes yet. Tap edit to write some.'}</Text>
+      </Panel>
+      <ImageViewer images={images} index={viewing} onClose={() => setViewing(null)} />
+    </>
+  );
+}
+
+function EntryForm({ draft, onChange, error, saving }: {
+  draft: Draft; onChange: (patch: Partial<Draft>) => void; error: string | null; saving: boolean;
+}) {
+  const { isPrivate } = useUser();
+  return (
+    <View pointerEvents={saving ? 'none' : 'auto'} style={{ gap: space.xs, opacity: saving ? 0.6 : 1 }}>
+      <ErrorNote message={error} />
+      <Panel>
+        <PhotoEditor saved={draft.saved} added={draft.added} onChange={(saved, added) => onChange({ saved, added })} disabled={saving} />
+      </Panel>
+      <Panel style={{ gap: space.lg }}>
+        <Field label="Title" value={draft.title} onChangeText={(title) => onChange({ title })} autoCapitalize="sentences" />
+        <View>
+          <FieldLabel>Category</FieldLabel>
+          <CategoryPicker selected={draft.category} onSelect={(category) => onChange({ category })} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          <TimeField label="Started" icon="play-circle-outline" value={draft.start} onChange={(start) => onChange({ start })} />
+          <TimeField label="Ended" icon="stop-circle" value={draft.end} onChange={(end) => onChange({ end })} />
+        </View>
+        <Field label="Notes" placeholder="How did it go?" multiline value={draft.notes} onChangeText={(notes) => onChange({ notes })} autoCapitalize="sentences" />
+      </Panel>
+      <Panel style={{ paddingVertical: space.md, borderRadius: radius.lg }}>
+        <Row
+          icon="public"
+          title="Share to feed"
+          hint={isPrivate ? 'Your account is private, so only you can see it' : 'Post this entry with its photos'}
+          right={<Toggle label="Share to feed" value={draft.isPublic} onChange={(isPublic) => onChange({ isPublic })} />}
+        />
+      </Panel>
+    </View>
+  );
+}

@@ -1,0 +1,93 @@
+import { dateKey, formatDuration, formatRange, parseDateKey } from '../dates';
+import { planReminders } from '../reminders';
+import { hasEnded, occursOn, repeatLabel, seriesOverlaps } from '../series';
+import { coversMinute, findOverlap, isOnClock, toClockTask } from '../tasks';
+import type { Series, Task } from '../types';
+
+// 2026-01-05 is a Monday.
+const series = (extra: Partial<Series> = {}): Series => ({
+  _id: 's1',
+  taskTitle: 'Read',
+  category: 'self',
+  timeRange: '09:00-10:00',
+  days: [1, 2, 3, 4, 5],
+  startDate: '2026-01-05',
+  endDate: null,
+  skipDates: [],
+  alarm: { enabled: true, minutesBefore: 10 },
+  ...extra,
+});
+const task = (extra: Partial<Task> = {}) =>
+  toClockTask({
+    _id: 't1',
+    taskTitle: 'Read',
+    category: 'self',
+    timeRange: '09:00-10:00',
+    status: 'pending',
+    images: [],
+    setPublic: false,
+    date: '2026-01-05',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    ...extra,
+  })!;
+
+test('formats', () => {
+  expect(formatRange('09:00-13:30', false)).toBe('9:00 AM – 1:30 PM');
+  expect(formatRange('09:00-13:30', true)).toBe('09:00 – 13:30');
+  expect(formatDuration(150)).toBe('2h 30m');
+  expect(dateKey(parseDateKey('2026-02-03')!)).toBe('2026-02-03');
+});
+
+test('a task sits on its own date, not the day it was created', () => {
+  expect(task().start).toEqual(new Date(2026, 0, 5, 9));
+  expect(toClockTask({ ...task().raw, timeRange: 'nope' })).toBeNull();
+});
+
+test('overnight tasks stay on the clock until they end', () => {
+  const night = task({ timeRange: '23:00-01:00' });
+  expect(night.overnight).toBe(true);
+  expect(isOnClock(night, new Date(2026, 0, 6, 0, 30))).toBe(true);
+  expect(isOnClock(night, new Date(2026, 0, 6, 1, 30))).toBe(false);
+  expect(isOnClock(task(), new Date(2026, 0, 6, 0, 1))).toBe(false);
+  expect(coversMinute(night, 30)).toBe(true);
+  expect(coversMinute(night, 60)).toBe(false);
+});
+
+test('overlap: active tasks block, hidden finished ones do not', () => {
+  const start = new Date(2026, 0, 5, 9, 30);
+  const end = new Date(2026, 0, 5, 11);
+  const done = task({ status: 'completed' });
+  expect(findOverlap(start, end, [task()], new Set())).toMatch('active task');
+  expect(findOverlap(start, end, [done], new Set())).toMatch('Hide that task');
+  expect(findOverlap(start, end, [done], new Set(['t1']))).toBeNull();
+  expect(findOverlap(new Date(2026, 0, 5, 10), end, [task()], new Set())).toBeNull();
+});
+
+test('repeat days, dates and skipped days', () => {
+  const s = series({ endDate: '2026-01-13', skipDates: ['2026-01-07'] });
+  expect([5, 7, 10, 13, 14].map((d) => occursOn(s, new Date(2026, 0, d)))).toEqual([true, false, false, true, false]);
+  expect(hasEnded(s, new Date(2026, 0, 13, 12))).toBe(false);
+  expect(hasEnded(s, new Date(2026, 0, 14))).toBe(true);
+  expect(repeatLabel([5, 1])).toBe('Mon, Fri');
+  expect(repeatLabel([7, 6])).toBe('Weekends');
+});
+
+test('repeats overlap only on shared days, including across the week end', () => {
+  expect(seriesOverlaps(series(), [1], 570, 60)).toBe(true);
+  expect(seriesOverlaps(series(), [1], 600, 60)).toBe(false);
+  expect(seriesOverlaps(series(), [6, 7], 540, 60)).toBe(false);
+  const sundayNight = series({ days: [7], timeRange: '23:00-01:00' });
+  expect(seriesOverlaps(sundayNight, [1], 30, 30)).toBe(true);
+  expect(seriesOverlaps(sundayNight, [2], 30, 30)).toBe(false);
+});
+
+test('reminders cover open tasks and coming repeat days, without doubles', () => {
+  const now = new Date(2026, 0, 5, 8);
+  const today = (status: Task['status']) => task({ status, series: 's1', alarm: { enabled: true, minutesBefore: 10 } });
+  const open = planReminders([today('pending')], [series()], now, 7);
+  expect(open[0].at).toEqual(new Date(2026, 0, 5, 9, 50));
+  expect(open).toHaveLength(6); // today + Tue–Fri + next Monday
+  expect(planReminders([today('completed')], [series()], now, 7)).toHaveLength(5);
+  expect(planReminders([], [series()], now, 365)).toHaveLength(60);
+});

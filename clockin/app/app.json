@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "cLock-In",
+    "slug": "clockin",
+    "scheme": "clockin",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.aneqlique.clockin",
+      "supportsTablet": false,
+      "config": { "usesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "com.aneqlique.clockin",
+      "adaptiveIcon": { "backgroundColor": "#EAE6E0", "foregroundImage": "./assets/icon.png" }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-image",
+      ["expo-splash-screen", { "image": "./assets/icon.png", "imageWidth": 180, "backgroundColor": "#EAE6E0" }],
+      "expo-secure-store",
+      "expo-notifications",
+      ["expo-image-picker", { "photosPermission": "Add photos to your journal entries and profile." }],
+      "@react-native-community/datetimepicker"
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}

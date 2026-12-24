@@ -1,0 +1,49 @@
+import { preparePhoto } from '@/lib/photos';
+import type { Comment, Post, RepeatRule, Series, Task, TaskInput, TaskUpdate, User } from '@/lib/types';
+import { request } from './client';
+
+export { ApiError, errorMessage } from './client';
+
+export type RegisterInput = Pick<User, 'firstName' | 'lastName' | 'email' | 'username'> & { password: string };
+export type UserUpdate = Partial<Omit<User, '_id'>>;
+
+export const api = {
+  register: (input: RegisterInput) => request<User>('POST', '/users', input),
+  login: (username: string, password: string) =>
+    request<{ token: string }>('POST', '/users/login', { username, password }),
+  me: () => request<User>('GET', '/users/me'),
+  updateUser: (id: string, updates: UserUpdate) => request<User>('PUT', `/users/${id}`, updates),
+
+  /** Also creates that day's repeating tasks. Returns all of the user's tasks. */
+  tasks: (date: string) => request<{ tasks: Task[] }>('GET', `/tasks?date=${date}`).then((r) => r.tasks),
+  createTask: (input: TaskInput & { date: string }) => request<Task>('POST', '/tasks', input),
+  updateTask: (id: string, updates: TaskUpdate) => request<Task>('PUT', `/tasks/${id}`, updates),
+  /** For a repeating task this deletes only that day. */
+  deleteTask: (id: string) => request<void>('DELETE', `/tasks/${id}`),
+
+  series: () => request<{ series: Series[] }>('GET', '/series').then((r) => r.series),
+  /** With taskId, that existing task becomes the first day. `task` is null when startDate isn't a repeat day. */
+  createSeries: (input: TaskInput & RepeatRule & { startDate: string; taskId?: string }) =>
+    request<{ series: Series; task: Task | null }>('POST', '/series', input),
+  /** Changes future days, plus the task in taskId. */
+  updateSeries: (id: string, updates: Partial<TaskInput & RepeatRule> & { taskId?: string }) =>
+    request<{ series: Series; task: Task | null }>('PUT', `/series/${id}`, updates),
+  /** Stops repeating. Existing days are kept, except deleteTaskId. */
+  deleteSeries: (id: string, deleteTaskId?: string) =>
+    request<void>('DELETE', `/series/${id}${deleteTaskId ? `?taskId=${deleteTaskId}` : ''}`),
+
+  posts: (userId?: string) => request<Post[]>('GET', `/posts${userId ? `?userId=${userId}` : ''}`),
+  toggleLike: (postId: string) =>
+    request<{ likes: number; likedBy: string[] }>('POST', `/posts/${postId}/like`),
+  comments: (postId: string) => request<Comment[]>('GET', `/posts/${postId}/comments`),
+  addComment: (postId: string, comment: string) =>
+    request<{ comments: Comment[] }>('POST', `/posts/${postId}/comment`, { comment }),
+
+  /** Uploads up to 10 picked photos and returns their web URLs in order. `maxSize` is the longest side in pixels. */
+  uploadImages: async (images: { uri: string }[], maxSize = 1600) => {
+    const form = new FormData();
+    // Expo's fetch only sends real files, not React Native's { uri } objects.
+    for (const { uri } of images) form.append('images', (await preparePhoto(uri, maxSize)) as unknown as Blob);
+    return request<{ images: string[] }>('POST', '/upload', form).then((r) => r.images);
+  },
+};
