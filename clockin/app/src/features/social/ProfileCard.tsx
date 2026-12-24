@@ -1,0 +1,65 @@
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+import { Avatar } from '@/components/Avatar';
+import { Icon } from '@/components/buttons';
+import { Panel } from '@/components/Panel';
+import { Tap } from '@/components/Tap';
+import { Text } from '@/components/Text';
+import type { Person } from '@/lib/types';
+import { useTheme } from '@/theme/ThemeProvider';
+import { radius, space } from '@/theme/tokens';
+import { fullName } from './PersonRow';
+
+export type StatItem = { label: string; value?: number; onPress?: () => void };
+
+/** The big panel on top of a profile: photo, name, bio, numbers and buttons. */
+export function ProfileCard({ person, note, stats, children }: {
+  person: Pick<Person, 'firstName' | 'lastName' | 'username' | 'profilePicture' | 'bio' | 'isPrivate'>;
+  /** Small line under the username */
+  note?: string;
+  /** Rows of numbers */
+  stats: StatItem[][];
+  children?: ReactNode;
+}) {
+  const { c } = useTheme();
+  const name = fullName(person);
+  return (
+    <Panel grain style={{ alignItems: 'center' }}>
+      <Avatar uri={person.profilePicture} name={name} size={104} />
+      <Text variant="h1" center style={{ marginTop: space.md }}>{name}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        {person.isPrivate && (
+          <View accessible accessibilityLabel="Private account">
+            <Icon name="lock-outline" size={15} color={c.textMuted} />
+          </View>
+        )}
+        <Text muted>@{person.username}{note ? ` · ${note}` : ''}</Text>
+      </View>
+      {!!person.bio && <Text center style={{ marginTop: space.md }}>{person.bio}</Text>}
+      <View style={{ alignSelf: 'stretch', gap: space.xs, marginTop: space.lg }}>
+        {stats.map((row, i) => (
+          <View key={i} style={{ flexDirection: 'row', gap: space.xs }}>
+            {row.map((s) => <Stat key={s.label} {...s} />)}
+          </View>
+        ))}
+        {children}
+      </View>
+    </Panel>
+  );
+}
+
+function Stat({ value, label, onPress }: StatItem) {
+  const { c } = useTheme();
+  const style = { flex: 1, alignItems: 'center', paddingVertical: space.md, borderRadius: radius.md, backgroundColor: c.circle } as const;
+  const body = (
+    <>
+      <Text variant="title">{value ?? '–'}</Text>
+      <Text variant="small" muted numberOfLines={1}>{label}</Text>
+    </>
+  );
+  return onPress ? (
+    <Tap haptic onPress={onPress} accessibilityLabel={`${value ?? ''} ${label}`} style={style}>{body}</Tap>
+  ) : (
+    <View accessible style={style}>{body}</View>
+  );
+}

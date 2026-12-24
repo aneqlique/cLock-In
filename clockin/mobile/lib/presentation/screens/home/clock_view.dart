@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/config/theme.dart';
 import '../../../core/models/clock_task.dart';
+import '../../../core/models/task_series.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/notifications_service.dart';
 import '../../../core/state/data_sync.dart';
@@ -17,6 +18,7 @@ import '../../widgets/custom_button.dart';
 import '../../widgets/custom_input_field.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/repeat_field.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/task_card.dart';
 import '../diary/diary_post_modal.dart';
@@ -31,6 +33,7 @@ class ClockView extends StatefulWidget {
 
 class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
   final List<ClockTask> _tasks = [];
+  List<TaskSeries> _series = [];
   final Set<String> _hidden = <String>{};
   bool _loading = true;
   String _firstName = '';
@@ -48,7 +51,10 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
     // Keep the dial hand and header time live; redraw only when the minute changes.
     _ticker = Timer.periodic(const Duration(seconds: 5), (_) {
       final now = DateTime.now();
-      if (mounted && now.minute != _now.minute) setState(() => _now = now);
+      if (!mounted || now.minute == _now.minute) return;
+      final newDay = !isSameDay(now, _now);
+      setState(() => _now = now);
+      if (newDay) _loadTasks(); // bring in today's repeating tasks
     });
   }
 
@@ -102,7 +108,9 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
     try {
       final token = await _token();
       if (token.isEmpty) return;
-      final list = await ApiService.getTasks(token);
+      // Tasks first: this also creates today's repeating tasks.
+      final list = await ApiService.getTasks(token, date: dateKey(DateTime.now()));
+      final rules = await ApiService.getSeries(token);
       final loaded = <ClockTask>[];
       for (final item in list) {
         if (item is Map) {
@@ -115,12 +123,25 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
         _tasks
           ..clear()
           ..addAll(loaded);
+        _series = [
+          for (final m in rules.whereType<Map>()) ?TaskSeries.fromApi(m.cast<String, dynamic>()),
+        ];
       });
+      _syncReminders();
     } catch (_) {
       // Keep whatever is on screen; pull-to-refresh retries.
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  void _syncReminders() => NotificationService.syncReminders(List.of(_tasks), List.of(_series));
+
+  TaskSeries? _seriesOf(ClockTask t) {
+    for (final s in _series) {
+      if (s.id == t.seriesId) return s;
+    }
+    return null;
   }
 
   String _hiddenPrefsKey(String userId) => 'hidden_${userId.isNotEmpty ? userId : 'guest'}';
@@ -181,6 +202,7 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
       final updates = <String, dynamic>{'status': t.status};
       if (completed) updates['completedAt'] = DateTime.now().toIso8601String();
       final updated = await ApiService.updateTask(await _token(), id, updates);
+      _syncReminders();
       _notifyOthers();
       if (completed && mounted) {
         showAppSnack(
@@ -208,28 +230,41 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
         await ApiService.deleteTask(await _token(), id);
         if (!mounted) return;
         setState(() => _tasks.removeWhere((t) => t.id == id));
+        _syncReminders();
         _notifyOthers();
       },
     );
   }
 
-  Future<bool> _confirmDelete() => showConfirmDialog(
-        context,
-        title: 'Delete task?',
-        message: 'This action cannot be undone.',
-        confirmLabel: 'Delete',
-        destructive: true,
-      );
+  /// Null when cancelled; true when a repeating task should stop from this day on.
+  Future<bool?> _confirmDelete(ClockTask t) async {
+    if (t.isRecurring) {
+      return showRepeatScopeSheet(context, title: 'Delete repeating task?', destructive: true);
+    }
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Delete task?',
+      message: 'This action cannot be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    return ok ? false : null;
+  }
 
-  Future<void> _deleteTask(ClockTask t) async {
+  Future<void> _deleteTask(ClockTask t, {required bool andFuture}) async {
     final idx = _tasks.indexOf(t);
     if (idx < 0) return;
     setState(() => _tasks.removeAt(idx));
     final id = t.id;
     if (id == null || id.isEmpty) return; // local-only task
     try {
-      await ApiService.deleteTask(await _token(), id);
+      if (andFuture) {
+        await ApiService.deleteSeries(await _token(), t.seriesId!, deleteTaskId: id);
+      } else {
+        await ApiService.deleteTask(await _token(), id);
+      }
       _notifyOthers();
+      await _loadTasks();
     } catch (e) {
       if (!mounted) return;
       setState(() => _tasks.insert(idx.clamp(0, _tasks.length), t));
@@ -252,10 +287,12 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
     await _saveHidden();
   }
 
-  void _scheduleTaskAlarm(String taskId, String taskTitle, DateTime taskEnd, int minutesBefore) {
-    final alarmTime = taskEnd.subtract(Duration(minutes: minutesBefore));
-    if (alarmTime.isAfter(DateTime.now())) {
-      NotificationService.scheduleTaskReminder(taskId: taskId, taskTitle: taskTitle, reminderTime: alarmTime);
+  /// The first reminder triggers the system permission prompt.
+  Future<void> _askForReminders(bool alarmEnabled) async {
+    if (!alarmEnabled) return;
+    final allowed = await NotificationService.requestPermission();
+    if (!allowed && mounted) {
+      showAppSnack(context, 'Turn on notifications for cLock-In in your phone\'s Settings to get reminders.');
     }
   }
 
@@ -269,6 +306,7 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
         existing: null,
         tasks: _onClock,
         hidden: _hidden,
+        series: _series,
         onSubmit: (draft) async {
           final (start, end) = ClockTask.todayRange(draft.start, draft.end);
           final task = ClockTask(
@@ -280,8 +318,26 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
             alarmEnabled: draft.alarmEnabled,
             alarmMinutes: draft.alarmMinutes,
           );
+          final date = dateKey(start);
+          final repeat = draft.repeat;
+          if (repeat != null) {
+            try {
+              final res = await ApiService.createSeries(
+                await _token(),
+                {...task.toApi(), ...repeat.toApi(), 'startDate': date},
+              );
+              await _askForReminders(task.alarmEnabled);
+              await _loadTasks();
+              _notifyOthers();
+              if (mounted && res['task'] == null) showAppSnack(context, 'Saved · repeats ${repeat.label}');
+            } catch (e) {
+              return 'Couldn\'t save. ${friendlyError(e)}';
+            }
+            return null;
+          }
           try {
-            final created = await ApiService.createTask(await _token(), {...task.toApi(), 'status': 'pending'});
+            final created =
+                await ApiService.createTask(await _token(), {...task.toApi(), 'date': date, 'status': 'pending'});
             final id = (created['_id'] ?? created['id'] ?? '').toString();
             final saved = ClockTask(
               id: id.isEmpty ? null : id,
@@ -294,10 +350,9 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
               alarmEnabled: task.alarmEnabled,
               alarmMinutes: task.alarmMinutes,
             );
-            if (saved.alarmEnabled && id.isNotEmpty) {
-              _scheduleTaskAlarm(id, saved.title, saved.end, saved.alarmMinutes);
-            }
+            await _askForReminders(saved.alarmEnabled);
             if (mounted) setState(() => _tasks.add(saved));
+            _syncReminders();
             _notifyOthers();
           } catch (e) {
             // Fallback: still add locally if the API fails.
@@ -319,13 +374,16 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
       useSafeArea: true,
       builder: (_) => _TaskSheet(
         existing: t,
+        repeat: _seriesOf(t)?.rule,
         tasks: _onClock,
         hidden: _hidden,
+        series: _series,
         onSubmit: (draft) async {
           // Editing keeps the task on its own day.
           final (start, end) = ClockTask.rangeOn(t.start, draft.start, draft.end);
           final next = ClockTask(
             id: t.id,
+            seriesId: t.seriesId,
             title: draft.title,
             category: draft.category,
             description: draft.description,
@@ -336,17 +394,37 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
             alarmMinutes: draft.alarmMinutes,
           );
           try {
-            await ApiService.updateTask(await _token(), t.id ?? '', next.toApi());
+            final token = await _token();
+            final seriesId = t.seriesId;
+            final repeat = draft.repeat;
+            if (seriesId == null && repeat != null) {
+              // A normal task starts repeating.
+              await ApiService.createSeries(token, {
+                ...next.toApi(),
+                ...repeat.toApi(),
+                'startDate': dateKey(t.start),
+                'taskId': t.id,
+              });
+            } else if (seriesId != null && draft.andFuture && repeat != null) {
+              await ApiService.updateSeries(token, seriesId, {...next.toApi(), ...repeat.toApi(), 'taskId': t.id});
+            } else {
+              await ApiService.updateTask(token, t.id ?? '', next.toApi());
+              // Repeat was switched off: keep this task, stop the rest.
+              if (seriesId != null && repeat == null && draft.andFuture) {
+                await ApiService.deleteSeries(token, seriesId);
+              }
+            }
           } catch (e) {
             return 'Failed to update: ${friendlyError(e)}';
           }
-          if (next.alarmEnabled) _scheduleTaskAlarm(t.id ?? '', next.title, next.end, next.alarmMinutes);
+          await _askForReminders(next.alarmEnabled && !t.alarmEnabled);
           if (mounted) {
             setState(() {
               final i = _tasks.indexOf(t);
               if (i >= 0) _tasks[i] = next;
             });
           }
+          await _loadTasks();
           _notifyOthers();
           return null;
         },
@@ -646,6 +724,7 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
   }
 
   Widget _swipeable(ClockTask t, bool isCurrent) {
+    var andFuture = false;
     final cs = context.cs;
     final c = context.colors;
     Widget bg(Alignment align, Color color, IconData icon, String label) => Container(
@@ -672,9 +751,11 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
           await _toggle(t, !t.isCompleted);
           return false;
         }
-        return _confirmDelete();
+        final choice = await _confirmDelete(t);
+        andFuture = choice ?? false;
+        return choice != null;
       },
-      onDismissed: (_) => _deleteTask(t),
+      onDismissed: (_) => _deleteTask(t, andFuture: andFuture),
       child: TaskCard(
         task: t,
         isCurrent: isCurrent,
@@ -682,7 +763,8 @@ class ClockViewState extends State<ClockView> with WidgetsBindingObserver {
         onTap: () => _openEdit(t),
         onEdit: () => _openEdit(t),
         onDelete: () async {
-          if (await _confirmDelete()) await _deleteTask(t);
+          final choice = await _confirmDelete(t);
+          if (choice != null) await _deleteTask(t, andFuture: choice);
         },
         onHide: t.isCompleted ? () => _hide(t) : null,
       ),
@@ -717,7 +799,22 @@ class _TaskDraft {
   final String description;
   final bool alarmEnabled;
   final int alarmMinutes;
-  _TaskDraft(this.title, this.category, this.start, this.end, this.description, this.alarmEnabled, this.alarmMinutes);
+  final RepeatRule? repeat;
+
+  /// Apply to this and future days, not just this one.
+  final bool andFuture;
+
+  _TaskDraft({
+    required this.title,
+    required this.category,
+    required this.start,
+    required this.end,
+    required this.description,
+    required this.alarmEnabled,
+    required this.alarmMinutes,
+    required this.repeat,
+    required this.andFuture,
+  });
 }
 
 /// Add/Edit task sheet. [onSubmit] returns an error message, or null to close.
@@ -725,9 +822,18 @@ class _TaskSheet extends StatefulWidget {
   final ClockTask? existing;
   final List<ClockTask> tasks;
   final Set<String> hidden;
+  final List<TaskSeries> series;
+  final RepeatRule? repeat;
   final Future<String?> Function(_TaskDraft draft) onSubmit;
 
-  const _TaskSheet({required this.existing, required this.tasks, required this.hidden, required this.onSubmit});
+  const _TaskSheet({
+    required this.existing,
+    required this.tasks,
+    required this.hidden,
+    required this.series,
+    this.repeat,
+    required this.onSubmit,
+  });
 
   @override
   State<_TaskSheet> createState() => _TaskSheetState();
@@ -741,6 +847,7 @@ class _TaskSheetState extends State<_TaskSheet> {
   late TimeOfDay _end;
   late bool _alarm;
   late int _alarmMinutes;
+  late RepeatRule? _repeat = widget.repeat;
   bool _saving = false;
   String? _error;
 
@@ -793,10 +900,31 @@ class _TaskSheetState extends State<_TaskSheet> {
     });
   }
 
+  /// The repeat was turned on, off, or moved to other days.
+  bool get _repeatChanged {
+    final before = widget.repeat;
+    final after = _repeat;
+    if (before == null || after == null) return before != after;
+    return !before.matches(after);
+  }
+
   String? _validate() {
     if (_title.text.trim().isEmpty) return 'Please enter a title.';
-    if (!_isNew) return null;
+    final repeat = _repeat;
+    if (repeat != null && repeat.days.isEmpty) return 'Pick at least one day to repeat on.';
     final (s, e) = ClockTask.rangeOn(_day, _start, _end);
+    if (repeat != null) {
+      final startMinute = _start.hour * 60 + _start.minute;
+      for (final other in widget.series) {
+        if (other.id == widget.existing?.seriesId || other.hasEnded(DateTime.now())) continue;
+        if (other.overlaps(repeat.days, startMinute, e.difference(s).inMinutes)) {
+          return 'This overlaps with your repeating task "${other.title}" (${other.rule.label}).';
+        }
+      }
+    }
+    if (!_isNew) return null;
+    // A repeat that skips today can't clash with today's tasks.
+    if (repeat != null && !repeat.days.contains(_day.weekday)) return null;
     final overlaps = widget.tasks.where((t) => s.isBefore(t.end) && e.isAfter(t.start)).toList();
     if (overlaps.any((t) => !t.isCompleted)) {
       return 'This time overlaps with an active task. Please pick a different time.';
@@ -814,18 +942,27 @@ class _TaskSheetState extends State<_TaskSheet> {
       setState(() => _error = err);
       return;
     }
+    // Changing the repeat itself always means "from now on"; otherwise ask.
+    var andFuture = _repeatChanged;
+    if (widget.repeat != null && !andFuture) {
+      final choice = await showRepeatScopeSheet(context, title: 'Save changes to');
+      if (choice == null || !mounted) return;
+      andFuture = choice;
+    }
     setState(() {
       _saving = true;
       _error = null;
     });
     final result = await widget.onSubmit(_TaskDraft(
-      _title.text.trim(),
-      _category,
-      _start,
-      _end,
-      _desc.text.trim(),
-      _alarm,
-      _alarmMinutes,
+      title: _title.text.trim(),
+      category: _category,
+      start: _start,
+      end: _end,
+      description: _desc.text.trim(),
+      alarmEnabled: _alarm,
+      alarmMinutes: _alarmMinutes,
+      repeat: _repeat,
+      andFuture: andFuture,
     ));
     if (!mounted) return;
     if (result == null) {
@@ -913,6 +1050,15 @@ class _TaskSheetState extends State<_TaskSheet> {
           textCapitalization: TextCapitalization.sentences,
         ),
         const SizedBox(height: 20),
+        RepeatField(
+          value: _repeat,
+          day: _day,
+          onChanged: (v) => setState(() {
+            _repeat = v;
+            _error = null;
+          }),
+        ),
+        const SizedBox(height: 12),
         SheetSection(
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
           child: Column(

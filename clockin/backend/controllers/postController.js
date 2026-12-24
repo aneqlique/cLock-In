@@ -1,180 +1,193 @@
 const Post = require('../models/Post');
 const Task = require('../models/Task');
 const User = require('../models/User');
-const mongoose = require('mongoose');
-const { categorySnapshot } = require('../utils/categories');
+const { publishTask, unpublishTask, saveGroupPost } = require('../services/postService');
+const { blockedIds, followingIds, friendIds } = require('../services/relationService');
+const {
+  audienceFilter, canSeePostsOf, hiddenAuthorIds, requireVisiblePost, withoutBlocked,
+} = require('../services/visibilityService');
+const { HttpError, pick } = require('../utils/http');
 
-// Get all public posts
+const MAX_COMMENT_LENGTH = 1000;
+const MAX_TASKS = 10;
+const MAX_CAPTION_LENGTH = 1000;
+
+const FEED_SCOPES = { following: followingIds, friends: friendIds };
+
+// The feed (?scope=following or friends narrows it), or one person's posts with ?userId=
 const getPosts = async (req, res) => {
-  try {
-    const posts = await Post.find()
-      .sort({ createdAt: -1 })
-      .populate('userId', 'username profilePicture')
-      .lean();
-    
-    res.status(200).json(posts);
-  } catch (error) {
-    console.error('Error fetching posts:', error);
-    res.status(500).json({ message: 'Failed to fetch posts', error: error.message });
+  const { userId, scope } = req.query;
+  let filter;
+  if (userId === undefined) {
+    filter = { userId: { $nin: await hiddenAuthorIds(req.user.id) } };
+    const narrow = Object.hasOwn(FEED_SCOPES, scope) && FEED_SCOPES[scope];
+    if (narrow) filter.userId.$in = await narrow(req.user.id);
+  } else {
+    if (typeof userId !== 'string') throw new HttpError(400, 'Invalid userId');
+    if (!(await canSeePostsOf(req.user.id, userId))) return res.json([]);
+    filter = { userId };
   }
+  const posts = await Post.find({ ...filter, ...(await audienceFilter(req.user.id)) })
+    .sort({ createdAt: -1 })
+    .populate('userId', 'username profilePicture')
+    .lean();
+  const blocked = await blockedIds(req.user.id);
+  res.json(posts.map((p) => ({ ...p, comments: withoutBlocked(p.comments, blocked) })));
 };
 
-// Create or update post when task is set to public
+// Share a task to the feed, or take it off
 const createOrUpdatePost = async (req, res) => {
-  try {
-    const { taskId, setPublic } = req.body;
-    const userId = req.user.id;
+  const { taskId, setPublic } = req.body || {};
+  if (typeof taskId !== 'string') throw new HttpError(400, 'taskId is required');
 
-    const task = await Task.findById(taskId);
-    if (!task) {
-      return res.status(404).json({ message: 'Task not found' });
-    }
+  const task = await Task.findOneAndUpdate(
+    { _id: taskId, user: req.user.id },
+    { $set: { setPublic: setPublic === true } },
+    { new: true }
+  );
+  if (!task) throw new HttpError(404, 'Task not found');
 
-    if (task.user.toString() !== userId) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+  if (!task.setPublic) {
+    await unpublishTask(task._id);
+    return res.json({ message: 'Post removed' });
+  }
 
-    const user = await User.findById(userId);
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
+  const user = await User.findById(req.user.id);
+  if (!user) throw new HttpError(404, 'User not found');
+  const post = await publishTask(task, user);
+  res.json({ message: 'Post created/updated', post });
+};
 
-    if (setPublic) {
-      // Create or update post
-      let post = await Post.findOne({ taskId });
-      
-      if (post) {
-        // Update existing post
-        post.taskTitle = task.taskTitle;
-        post.category = task.category;
-        Object.assign(post, categorySnapshot(user, task.category));
-        post.timeRange = task.timeRange;
-        post.description = task.description;
-        post.images = task.images;
-        post.profilePicture = user.profilePicture || '';
-        await post.save();
-      } else {
-        // Create new post
-        post = await Post.create({
-          userId,
-          taskId,
-          username: user.username,
-          profilePicture: user.profilePicture || '',
-          taskTitle: task.taskTitle,
-          category: task.category,
-          ...categorySnapshot(user, task.category),
-          timeRange: task.timeRange,
-          description: task.description,
-          images: task.images
-        });
-      }
-      
-      res.status(200).json({ message: 'Post created/updated', post });
-    } else {
-      // Remove post if it exists
-      await Post.findOneAndDelete({ taskId });
-      res.status(200).json({ message: 'Post removed' });
-    }
-  } catch (error) {
-    console.error('Error creating/updating post:', error);
-    res.status(500).json({ message: 'Failed to create/update post', error: error.message });
+const checkCaption = (caption) => {
+  if (typeof caption !== 'string') throw new HttpError(400, 'Invalid caption');
+  if (caption.trim().length > MAX_CAPTION_LENGTH) {
+    throw new HttpError(400, `Captions can be up to ${MAX_CAPTION_LENGTH} characters`);
+  }
+  return caption.trim();
+};
+
+// The user's own finished tasks, in the order they were picked.
+const pickedTasks = async (taskIds, userId) => {
+  if (!Array.isArray(taskIds) || !taskIds.every((id) => typeof id === 'string')) throw new HttpError(400, 'Pick at least one task');
+  const ids = [...new Set(taskIds)];
+  if (!ids.length) throw new HttpError(400, 'Pick at least one task');
+  if (ids.length > MAX_TASKS) throw new HttpError(400, `A post can have up to ${MAX_TASKS} tasks`);
+  const tasks = await Task.find({ _id: { $in: ids }, user: userId, status: 'completed' });
+  if (tasks.length !== ids.length) throw new HttpError(400, 'Only your own finished tasks can be posted');
+  return ids.map((id) => tasks.find((t) => String(t._id) === id));
+};
+
+// The song and place can go on any post. null takes them off.
+const setExtras = (post, body) => {
+  const { song, place } = pick(body, ['song', 'place']);
+  if (song !== undefined) {
+    if (song !== null && (typeof song !== 'object' || Array.isArray(song))) throw new HttpError(400, 'Pick a song from the search');
+    post.song = song === null ? undefined : pick(song, ['title', 'artist', 'artwork', 'preview', 'link', 'start', 'length']);
+  }
+  if (place !== undefined) {
+    if (place !== null && typeof place !== 'string') throw new HttpError(400, 'Invalid place');
+    post.place = place?.trim() || undefined;
   }
 };
 
-// Like or unlike a post
+// One post with several finished tasks
+const createGroupPost = async (req, res) => {
+  const { taskIds, caption = '', audience } = req.body || {};
+  const tasks = await pickedTasks(taskIds, req.user.id);
+  const user = await User.findById(req.user.id);
+  if (!user) throw new HttpError(404, 'User not found');
+  const post = new Post({ userId: user._id, description: checkCaption(caption), audience });
+  setExtras(post, req.body);
+  res.status(201).json(await saveGroupPost(post, tasks, user));
+};
+
+const ownPost = async (req) => {
+  const post = await Post.findOne({ _id: req.params.postId, userId: req.user.id });
+  if (!post) throw new HttpError(404, 'Post not found');
+  return post;
+};
+
+// Changes who sees a post, its song and place and, for posts of several tasks, the caption and tasks.
+const updatePost = async (req, res) => {
+  const post = await ownPost(req);
+  const updates = pick(req.body, ['audience', 'caption', 'taskIds']);
+  if ('audience' in updates) post.audience = updates.audience;
+  setExtras(post, req.body);
+
+  if (!post.tasks.length) {
+    if ('caption' in updates || 'taskIds' in updates) throw new HttpError(400, 'Edit this entry in your Journal instead');
+    await post.save();
+    await Task.updateOne({ _id: post.taskId, user: req.user.id }, { $set: { audience: post.audience } });
+    return res.json(post);
+  }
+
+  if ('caption' in updates) post.description = checkCaption(updates.caption);
+  if (!('taskIds' in updates)) return res.json(await post.save());
+  const tasks = await pickedTasks(updates.taskIds, req.user.id);
+  res.json(await saveGroupPost(post, tasks, await User.findById(req.user.id)));
+};
+
+// Takes a post down. Its tasks stay in the Journal.
+const deletePost = async (req, res) => {
+  const post = await ownPost(req);
+  if (post.taskId) await Task.updateOne({ _id: post.taskId, user: req.user.id }, { $set: { setPublic: false } });
+  await post.deleteOne();
+  res.json({ message: 'Post removed' });
+};
+
+// Like or unlike. Each step is atomic, so quick double taps can't skew the count.
 const toggleLike = async (req, res) => {
-  try {
-    const { postId } = req.params;
-    const userId = req.user.id;
+  const { postId } = req.params;
+  const userId = req.user.id;
+  await requireVisiblePost(postId, userId);
 
-    const post = await Post.findById(postId);
-    if (!post) {
-      return res.status(404).json({ message: 'Post not found' });
-    }
+  const post =
+    (await Post.findOneAndUpdate(
+      { _id: postId, likedBy: userId },
+      { $pull: { likedBy: userId }, $inc: { likes: -1 } },
+      { new: true }
+    )) ||
+    (await Post.findOneAndUpdate(
+      { _id: postId, likedBy: { $ne: userId } },
+      { $addToSet: { likedBy: userId }, $inc: { likes: 1 } },
+      { new: true }
+    ));
+  if (!post) throw new HttpError(404, 'Post not found');
 
-    // Initialize likedBy array if it doesn't exist
-    if (!post.likedBy) {
-      post.likedBy = [];
-    }
-
-    const likedIndex = post.likedBy.findIndex(id => id.toString() === userId);
-
-    if (likedIndex > -1) {
-      // Unlike
-      post.likedBy.splice(likedIndex, 1);
-      post.likes = Math.max(0, post.likes - 1);
-    } else {
-      // Like
-      const userIdObj = new mongoose.Types.ObjectId(userId);
-      post.likedBy.push(userIdObj);
-      post.likes += 1;
-    }
-
-    await post.save();
-    res.status(200).json({ message: 'Like toggled', likes: post.likes, likedBy: post.likedBy });
-  } catch (error) {
-    console.error('Error toggling like:', error);
-    res.status(500).json({ message: 'Failed to toggle like', error: error.message });
-  }
+  res.json({ message: 'Like toggled', likes: post.likes, likedBy: post.likedBy });
 };
 
-// Add a comment
 const addComment = async (req, res) => {
-  try {
-    const { postId } = req.params;
-    const { comment } = req.body;
-    const userId = req.user.id;
-
-    if (!comment || comment.trim() === '') {
-      return res.status(400).json({ message: 'Comment cannot be empty' });
-    }
-
-    const user = await User.findById(userId);
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-
-    const post = await Post.findById(postId);
-    if (!post) {
-      return res.status(404).json({ message: 'Post not found' });
-    }
-
-    post.comments.push({
-      userId,
-      username: user.username,
-      profilePicture: user.profilePicture || '',
-      comment: comment.trim()
-    });
-
-    await post.save();
-    res.status(200).json({ message: 'Comment added', comments: post.comments });
-  } catch (error) {
-    console.error('Error adding comment:', error);
-    res.status(500).json({ message: 'Failed to add comment', error: error.message });
+  const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim() : '';
+  if (!comment) throw new HttpError(400, 'Comment cannot be empty');
+  if (comment.length > MAX_COMMENT_LENGTH) {
+    throw new HttpError(400, `Comments can be up to ${MAX_COMMENT_LENGTH} characters`);
   }
+
+  await requireVisiblePost(req.params.postId, req.user.id);
+  const user = await User.findById(req.user.id);
+  if (!user) throw new HttpError(404, 'User not found');
+
+  const post = await Post.findByIdAndUpdate(
+    req.params.postId,
+    {
+      $push: {
+        comments: { userId: user._id, username: user.username, profilePicture: user.profilePicture || '', comment },
+      },
+    },
+    { new: true }
+  );
+  if (!post) throw new HttpError(404, 'Post not found');
+  res.json({ message: 'Comment added', comments: withoutBlocked(post.comments, await blockedIds(req.user.id)) });
 };
 
-// Get comments for a post
 const getComments = async (req, res) => {
-  try {
-    const { postId } = req.params;
-    
-    const post = await Post.findById(postId).select('comments');
-    if (!post) {
-      return res.status(404).json({ message: 'Post not found' });
-    }
-
-    res.status(200).json(post.comments);
-  } catch (error) {
-    console.error('Error fetching comments:', error);
-    res.status(500).json({ message: 'Failed to fetch comments', error: error.message });
-  }
+  await requireVisiblePost(req.params.postId, req.user.id);
+  const post = await Post.findById(req.params.postId).select('comments');
+  if (!post) throw new HttpError(404, 'Post not found');
+  res.json(withoutBlocked(post.comments, await blockedIds(req.user.id)));
 };
 
 module.exports = {
-  getPosts,
-  createOrUpdatePost,
-  toggleLike,
-  addComment,
-  getComments
+  getPosts, createOrUpdatePost, createGroupPost, updatePost, deletePost, toggleLike, addComment, getComments,
 };

@@ -1,0 +1,149 @@
+import * as Haptics from 'expo-haptics';
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { errorMessage } from '@/api';
+import { Icon } from '@/components/buttons';
+import { CategoryChip } from '@/components/CategoryChip';
+import { ErrorNote, Field, FieldLabel } from '@/components/fields';
+import { Panel } from '@/components/Panel';
+import { Sheet } from '@/components/Sheet';
+import { Tap } from '@/components/Tap';
+import { CATEGORY_ICONS, MAX_CATEGORY_NAME, newCategoryKey, TINT_COUNT, validateCategoryName } from '@/lib/categories';
+import type { Category } from '@/lib/types';
+import { useCategories } from '@/state/data';
+import { useSession } from '@/state/session';
+import { useTheme } from '@/theme/ThemeProvider';
+import { space } from '@/theme/tokens';
+
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  /** Leave out to add a new category */
+  existing?: Category | null;
+  onSaved?: (category: Category) => void;
+  /** Extra content at the bottom, e.g. Delete */
+  children?: ReactNode;
+};
+
+/** Add or edit a category. Inside another sheet, render it in that sheet's children. */
+export function CategoryEditor({ visible, onClose, existing, onSaved, children }: Props) {
+  const { c, tint } = useTheme();
+  const { categories } = useCategories();
+  const { updateUser } = useSession();
+  const initial = () => ({
+    name: existing?.name ?? '',
+    color: existing?.color ?? categories.length % TINT_COUNT,
+    icon: existing?.icon ?? 'spa',
+  });
+  const [draft, setDraft] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Start fresh each time the sheet opens.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setDraft(initial());
+      setError(null);
+    }
+  }
+
+  const change = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }));
+
+  const save = async () => {
+    const invalid = validateCategoryName(categories, draft.name, existing?.key);
+    if (invalid) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      setError(invalid);
+      return;
+    }
+    const name = draft.name.trim();
+    const saved: Category = { ...draft, name, key: existing?.key ?? newCategoryKey(name) };
+    setSaving(true);
+    setError(null);
+    try {
+      await updateUser({
+        categories: existing ? categories.map((cat) => (cat.key === saved.key ? saved : cat)) : [...categories, saved],
+      });
+      onSaved?.(saved);
+      onClose();
+    } catch (e) {
+      setError(`Couldn't save the category. ${errorMessage(e)}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={existing ? 'Edit category' : 'New category'}
+      action={{ label: 'Save', onPress: save, loading: saving }}
+    >
+      <Panel grain style={{ alignItems: 'center', paddingVertical: space.xxl }}>
+        <View style={{ transform: [{ scale: 1.3 }] }}>
+          <CategoryChip category={{ ...draft, key: 'preview', name: draft.name.trim() || 'Category' }} />
+        </View>
+      </Panel>
+      <ErrorNote message={error} />
+      <Panel>
+        <Field
+          label="Name"
+          placeholder="e.g. Gym, Reading, Side project"
+          value={draft.name}
+          onChangeText={(name) => {
+            change({ name });
+            setError(null);
+          }}
+          autoFocus={!existing}
+          autoCapitalize="words"
+          maxLength={MAX_CATEGORY_NAME}
+          returnKeyType="done"
+        />
+      </Panel>
+      <Panel>
+        <FieldLabel>Color</FieldLabel>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+          {Array.from({ length: TINT_COUNT }, (_, i) => {
+            const on = draft.color === i;
+            return (
+              <Tap
+                key={i}
+                haptic
+                accessibilityLabel={`Color ${i + 1}`}
+                accessibilityState={{ selected: on }}
+                onPress={() => change({ color: i })}
+                style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tint(i), borderWidth: 3, borderColor: on ? c.text : 'transparent', alignItems: 'center', justifyContent: 'center' }}
+              >
+                {on && <Icon name="check" size={20} color={c.onSand} />}
+              </Tap>
+            );
+          })}
+        </View>
+      </Panel>
+      <Panel>
+        <FieldLabel>Icon</FieldLabel>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+          {Object.entries(CATEGORY_ICONS).map(([key, icon]) => {
+            const on = draft.icon === key;
+            return (
+              <Tap
+                key={key}
+                haptic
+                accessibilityLabel={key}
+                accessibilityState={{ selected: on }}
+                onPress={() => change({ icon: key })}
+                style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: on ? tint(draft.color) : c.circle, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Icon name={icon} size={22} color={on ? c.onSand : c.textMuted} />
+              </Tap>
+            );
+          })}
+        </View>
+      </Panel>
+      {children}
+    </Sheet>
+  );
+}

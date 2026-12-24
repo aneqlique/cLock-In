@@ -202,6 +202,8 @@ class TaskCard extends StatelessWidget {
                                 ),
                               ],
                             ),
+                            if (task.isRecurring)
+                              Icon(Icons.repeat_rounded, size: 15, color: cs.onSurfaceVariant, semanticLabel: 'Repeats'),
                             if (task.alarmEnabled)
                               Icon(Icons.alarm_rounded, size: 15, color: cs.onSurfaceVariant),
                           ],

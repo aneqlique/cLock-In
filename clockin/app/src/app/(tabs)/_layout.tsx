@@ -1,0 +1,48 @@
+import { Tabs } from 'expo-router';
+import { useEffect } from 'react';
+import { NavPanel, type NavItem } from '@/components/NavPanel';
+import { syncReminders } from '@/lib/notifications';
+import { useClockTasks, useSeries } from '@/state/data';
+import { useUser } from '@/state/session';
+import { useTheme } from '@/theme/ThemeProvider';
+
+const ITEMS: NavItem[] = [
+  { name: 'index', label: 'Clock', icon: 'schedule' },
+  { name: 'journal', label: 'Journal', icon: 'auto-stories' },
+  { name: 'feed', label: 'Feed', icon: 'favorite-border' },
+  { name: 'profile', label: 'Profile', icon: 'person-outline' },
+];
+
+/** Keeps the phone's scheduled reminders in step with tasks, repeats and settings. */
+function useReminderSync() {
+  const { data, clockTasks } = useClockTasks();
+  const { data: series } = useSeries();
+  const { notificationSettings } = useUser();
+  useEffect(() => {
+    if (data && series) syncReminders(clockTasks, series, notificationSettings);
+  }, [data, clockTasks, series, notificationSettings]);
+}
+
+export default function TabsLayout() {
+  const { c } = useTheme();
+  useReminderSync();
+  return (
+    <Tabs
+      screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: c.bg } }}
+      tabBar={({ state, navigateToTab }) => (
+        <NavPanel
+          items={ITEMS}
+          active={state.routes[state.index].name}
+          onSelect={(name) => {
+            const route = state.routes.find((r) => r.name === name);
+            if (route) navigateToTab(route.key);
+          }}
+        />
+      )}
+    >
+      {ITEMS.map((i) => (
+        <Tabs.Screen key={i.name} name={i.name} options={{ title: i.label }} />
+      ))}
+    </Tabs>
+  );
+}

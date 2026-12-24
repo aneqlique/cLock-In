@@ -105,6 +105,9 @@ class UserService {
     if ((user['profilePicture'] ?? '').toString().isNotEmpty) {
       await prefs.setString('profilePicture', user['profilePicture'].toString());
     }
+    // The login response has neither of these, so only touch them when present
+    if (user.containsKey('bio')) await prefs.setString('bio', (user['bio'] ?? '').toString());
+    if (user.containsKey('isPrivate')) await prefs.setBool('isPrivate', user['isPrivate'] == true);
     if ((user['theme'] ?? '').toString().isNotEmpty) {
       await prefs.setString('theme', user['theme'].toString());
     }
@@ -132,6 +135,8 @@ class UserService {
     } catch (_) {}
     return {
       'profilePicture': prefs.getString('profilePicture') ?? '',
+      'bio': prefs.getString('bio') ?? '',
+      'isPrivate': prefs.getBool('isPrivate') ?? false,
       'theme': prefs.getString('theme') ?? 'system',
       'notificationSettings': notificationSettings,
       'token': prefs.getString('token') ?? '',
@@ -218,25 +223,17 @@ class UserService {
     }
   }
 
-  // Fetch all users from backend (simple public GET)
-  Future<List<Map<String, dynamic>>> fetchUsers() async {
-    final response = await http.get(Uri.parse('$host/api/users'));
-    if (response.statusCode == 200) {
-      final decoded = jsonDecode(response.body);
-      if (decoded is List) {
-        return decoded.map<Map<String, dynamic>>((e) => (e as Map).cast<String, dynamic>()).toList();
-      } else if (decoded is Map && decoded['users'] is List) {
-        return (decoded['users'] as List)
-            .map<Map<String, dynamic>>((e) => (e as Map).cast<String, dynamic>())
-            .toList();
-      }
-      return [];
-    } else {
-      throw Exception('Failed to fetch users: ${response.statusCode}');
-    }
+  /// Saves changes to the logged-in user's account and refreshes the cached copy.
+  Future<void> updateCurrentUser(Map<String, dynamic> updates) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token') ?? '';
+    final id = prefs.getString('id') ?? '';
+    if (token.isEmpty || id.isEmpty) throw Exception('You are not logged in. Please log in again.');
+    final user = await updateUser(token: token, id: id, updates: updates);
+    await saveUserData({'user': user, 'token': token});
   }
 
-  // Prefer authenticated current user endpoint
+  // The logged-in user's own account
   Future<Map<String, dynamic>?> getMe(String token) async {
     if (token.isEmpty) return null;
     final uri = Uri.parse('$host/api/users/me');
@@ -251,51 +248,13 @@ class UserService {
     return null;
   }
 
-  // Resolve current user by matching stored email/username against backend list
+  // Refresh the logged-in user from the backend and cache it on the device
   Future<Map<String, dynamic>?> fetchAndCacheCurrentUser() async {
     final prefs = await SharedPreferences.getInstance();
-    final storedId = prefs.getString('id') ?? '';
-    final storedEmail = prefs.getString('email') ?? '';
-    final storedUsername = prefs.getString('username') ?? '';
     final token = prefs.getString('token') ?? '';
-
-    // Try /users/me first
     final me = await getMe(token);
-    if (me != null && me.isNotEmpty) {
-      await saveUserData({'user': me, 'token': token});
-      return me;
-    }
-
-    final users = await fetchUsers();
-    Map<String, dynamic>? found;
-    if (storedId.isNotEmpty) {
-      found = users.firstWhere(
-        (u) {
-          final uid = (u['_id'] ?? u['id'] ?? '').toString();
-          return uid == storedId;
-        },
-        orElse: () => {},
-      );
-      if (found.isEmpty) found = null;
-    }
-    if (storedEmail.isNotEmpty && found == null) {
-      found = users.firstWhere(
-        (u) => (u['email']?.toString().toLowerCase() ?? '') == storedEmail.toLowerCase(),
-        orElse: () => {},
-      );
-      if (found.isEmpty) found = null;
-    }
-    if (found == null && storedUsername.isNotEmpty) {
-      found = users.firstWhere(
-        (u) => (u['username']?.toString().toLowerCase() ?? '') == storedUsername.toLowerCase(),
-        orElse: () => {},
-      );
-      if (found.isEmpty) found = null;
-    }
-    if (found != null && found.isNotEmpty) {
-      await saveUserData({'user': found, 'token': prefs.getString('token') ?? ''});
-      return found;
-    }
-    return null;
+    if (me == null || me.isEmpty) return null;
+    await saveUserData({'user': me, 'token': token});
+    return me;
   }
 }

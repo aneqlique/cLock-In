@@ -4,6 +4,7 @@ const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 String weekdayShort(DateTime d) => _weekdays[d.weekday - 1];
+String weekdayName(int weekday) => _weekdays[weekday - 1];
 String monthShort(DateTime d) => _months[d.month - 1];
 
 /// "Tue, Oct 27"
@@ -30,6 +31,16 @@ String formatHourLabel(int hour, {bool use24h = false}) {
 /// "14:05" — the format stored in a task's timeRange.
 String formatHHmm(TimeOfDay t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+/// "2026-01-05" — the local calendar day, as sent to the backend.
+String dateKey(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// Parses [dateKey]'s format to local midnight. Returns null for anything else.
+DateTime? parseDateKey(Object? value) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value?.toString() ?? '');
+  return m == null ? null : DateTime(int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!));
+}
 
 /// Parses "HH:mm" (24h). Returns null for anything else.
 TimeOfDay? parseHHmm(String input) {
