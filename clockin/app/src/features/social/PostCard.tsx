@@ -6,11 +6,11 @@ import Animated, { Easing, LinearTransition, useAnimatedStyle, useSharedValue, w
 import { Avatar } from '@/components/Avatar';
 import { CircleButton, Icon } from '@/components/buttons';
 import { CategoryChip } from '@/components/CategoryChip';
-import { Panel } from '@/components/Panel';
 import { PhotoCarousel } from '@/components/photos/PhotoCarousel';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
 import { categoryIcon, postCategory, type IconName } from '@/lib/categories';
+import { shortCount } from '@/lib/count';
 import { formatRange, timeAgo } from '@/lib/dates';
 import type { Post, PostTask } from '@/lib/types';
 import { useCategories } from '@/state/data';
@@ -21,7 +21,6 @@ import { authorIdOf } from './posts';
 import { PostSong } from './SongPill';
 
 const NOTE_LINES = 3;
-const PHOTO_INSET = space.sm;
 
 type Props = {
   post: Post;
@@ -69,10 +68,8 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
   const openAuthor = () =>
     authorId === me ? router.navigate('/profile') : router.navigate({ pathname: '/user/[id]', params: { id: authorId } });
 
-  const photoWidth = width - space.xs * 2 - PHOTO_INSET * 2;
-  const photoHeight = Math.round(photoWidth * 0.92);
   return (
-    <Panel padded={false}>
+    <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: space.md }}>
         <Tap
           scaleTo={0.98}
@@ -82,7 +79,7 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
           onPress={openAuthor}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}
         >
-          <Avatar uri={post.profilePicture || author?.profilePicture} name={username} size={46} />
+          <Avatar uri={post.profilePicture || author?.profilePicture} name={username} size={46} color={c.panel} />
           <View style={{ flex: 1 }}>
             <Text variant="subtitle" numberOfLines={1}>{username}</Text>
             <Text variant="small" muted numberOfLines={1}>
@@ -101,7 +98,7 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
             <CategoryChip category={category} />
           </View>
         )}
-        {authorId === me && <CircleButton size={40} icon="more-horiz" label="Post options" onPress={() => onMore(post)} />}
+        {authorId === me && <CircleButton size={40} color={c.panel} icon="more-horiz" label="Post options" onPress={() => onMore(post)} />}
       </View>
 
       {post.song && (
@@ -118,16 +115,16 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
       )}
 
       {images.length > 0 && (
-        <View style={{ margin: PHOTO_INSET, marginTop: space.md }}>
+        <View style={{ marginHorizontal: -space.xs, marginTop: space.md, marginBottom: space.sm }}>
           <PhotoCarousel
             images={images}
-            width={photoWidth}
-            height={photoHeight}
+            width={width}
+            inset={space.lg}
             onPress={(i) => onPhoto(images, i)}
             onDoublePress={doubleTapLike}
             onPageChange={grouped ? setPhoto : undefined}
           />
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: photoHeight, alignItems: 'center', justifyContent: 'center' }, burstStyle]}>
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }, burstStyle]}>
             <Icon name="favorite" size={104} color="#FFFFFF" />
           </Animated.View>
         </View>
@@ -135,10 +132,10 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
 
       {grouped && <TaskList tasks={tasks} mine={authorId === me} photo={images.length > 0 ? photo : null} />}
 
-      <View style={{ flexDirection: 'row', gap: space.sm, padding: space.lg, paddingTop: images.length && !grouped ? space.xs : space.lg }}>
+      <View style={{ flexDirection: 'row', gap: space.sm, paddingHorizontal: space.sm, paddingTop: images.length && !grouped ? 0 : space.sm, paddingBottom: space.sm }}>
         <Action
           icon={liked ? 'favorite' : 'favorite-border'}
-          color={liked ? c.danger : undefined}
+          color={liked ? c.liked : undefined}
           count={post.likes ?? 0}
           selected={liked}
           label={`${liked ? 'Unlike' : 'Like'}, ${post.likes ?? 0} likes`}
@@ -151,7 +148,7 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
           onPress={() => onComments(post)}
         />
       </View>
-    </Panel>
+    </View>
   );
 });
 
@@ -173,7 +170,7 @@ function TaskList({ tasks, mine, photo }: { tasks: PostTask[]; mine: boolean; ph
       {ordered.map(({ t, active }) => {
         const category = mine ? byKey(t.category) : postCategory(t);
         return (
-          <Animated.View key={t.taskId} layout={LinearTransition.duration(260)} style={{ gap: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: active ? c.circle : 'transparent' }}>
+          <Animated.View key={t.taskId} layout={LinearTransition.duration(260)} style={{ gap: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: active ? c.panel : 'transparent' }}>
             <View
               accessible
               accessibilityLabel={`${t.taskTitle}, ${category.name}, ${formatRange(t.timeRange, use24h)}${active ? ', photo showing' : ''}`}
@@ -210,10 +207,10 @@ function Action({ icon, count, label, color, selected, onPress }: {
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, paddingHorizontal: 16, borderRadius: radius.full, backgroundColor: c.circle }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, paddingHorizontal: space.sm }}
     >
-      <Icon name={icon} size={20} color={color} />
-      <Text variant="label">{count}</Text>
+      <Icon name={icon} size={23} color={color ?? c.textMuted} />
+      <Text variant="label" color={color ?? c.textMuted}>{shortCount(count)}</Text>
     </Tap>
   );
 }

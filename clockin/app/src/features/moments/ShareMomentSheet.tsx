@@ -6,7 +6,8 @@ import { Button, CircleButton, Icon } from '@/components/buttons';
 import { toast } from '@/components/feedback';
 import { ErrorNote, Field } from '@/components/fields';
 import { Panel } from '@/components/Panel';
-import { Photo } from '@/components/photos/Photo';
+import { useCropper } from '@/components/photos/CropSheet';
+import { Photo, WholePhoto } from '@/components/photos/Photo';
 import { Sheet } from '@/components/Sheet';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
@@ -28,13 +29,20 @@ function Share({ task, onClose }: { task: Task; onClose: () => void }) {
   const patchTask = usePatchTask();
   const saved = task.images ?? [];
   const [photo, setPhoto] = useState<{ uri: string; isNew: boolean } | null>(saved.length ? { uri: saved[saved.length - 1], isNew: false } : null);
+  const [cropper, crop] = useCropper();
+  const [side, setSide] = useState(0);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const choose = async (get: () => Promise<NewPhoto[]>) => {
     const [picked] = await get();
-    if (picked) setPhoto({ uri: picked.uri, isNew: true });
+    const cropped = picked && (await crop([picked.uri]));
+    if (cropped) setPhoto({ uri: cropped[0], isNew: true });
+  };
+  const cropAgain = async () => {
+    const cropped = photo && (await crop([photo.uri]));
+    if (cropped && cropped[0] !== photo.uri) setPhoto({ uri: cropped[0], isNew: true });
   };
 
   const send = async () => {
@@ -67,9 +75,15 @@ function Share({ task, onClose }: { task: Task; onClose: () => void }) {
     >
       <ErrorNote message={error} />
       <Panel style={{ gap: space.md }}>
-        <View style={{ width: '100%', aspectRatio: 1, borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: space.sm, backgroundColor: c.circle }}>
+        <View
+          onLayout={(e) => setSide(e.nativeEvent.layout.width)}
+          style={{ width: '100%', aspectRatio: 1, borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: space.sm, backgroundColor: c.circle }}
+        >
           {photo ? (
-            <Photo uri={photo.uri} style={{ width: '100%', height: '100%' }} />
+            <>
+              <WholePhoto uri={photo.uri} width={side} height={side} />
+              <CircleButton icon="crop" label="Crop" disabled={busy} onPress={() => void cropAgain()} style={{ position: 'absolute', right: space.md, bottom: space.md }} />
+            </>
           ) : (
             <>
               <Icon name="photo-camera" size={36} color={c.textMuted} />
@@ -91,6 +105,7 @@ function Share({ task, onClose }: { task: Task; onClose: () => void }) {
         <Field label={task.taskTitle} placeholder="Say something short" value={note} onChangeText={setNote} maxLength={80} autoCapitalize="sentences" returnKeyType="done" />
         <Text variant="small" muted center>Only friends can see it, for 7 days.</Text>
       </Panel>
+      {cropper}
     </Sheet>
   );
 }

@@ -11,8 +11,8 @@ import { radius, space } from '@/theme/tokens';
 import { playSong, setMuted, stopSong, toggleSong, useIsPlaying, useMuted } from './player';
 
 /** A song with its cover as a little record. Tap to hear the chosen part, `loop` to repeat it. `small` fits it on one line. `right` holds buttons. */
-export function SongPill({ song, id, loop, small, onPress, right }: {
-  song: Song; id: string; loop?: boolean; small?: boolean; onPress?: () => void; right?: ReactNode;
+export function SongPill({ song, id, loop, small, color, onPress, right }: {
+  song: Song; id: string; loop?: boolean; small?: boolean; color?: string; onPress?: () => void; right?: ReactNode;
 }) {
   const { c } = useTheme();
   const disc = small ? 28 : 46;
@@ -33,7 +33,7 @@ export function SongPill({ song, id, loop, small, onPress, right }: {
   }, [id, playing, still, turn]);
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: small ? 4 : 6, paddingRight: small ? 4 : space.sm, borderRadius: radius.full, backgroundColor: c.circle }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: small ? 4 : 6, paddingRight: small ? 4 : space.sm, borderRadius: radius.full, backgroundColor: color ?? c.circle }}>
       <Tap
         haptic
         scaleTo={0.98}
@@ -83,13 +83,14 @@ export function PostSong({ song, id }: { song: Song; id: string }) {
       song={song}
       id={id}
       small
+      color={c.panel}
       onPress={playing ? () => stopSong(id) : play}
       right={
         <CircleButton
           size={28}
           icon={muted ? 'volume-off' : 'volume-up'}
           label={muted ? 'Unmute songs' : 'Mute songs'}
-          color={c.panel}
+          color={c.circle}
           onPress={muted ? play : () => setMuted(true)}
         />
       }

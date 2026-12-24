@@ -1,6 +1,8 @@
 import { placeNames } from '@/features/social/places';
 import { partStart, toSongs } from '@/features/social/songs';
 import { clockTimeline, latestMoment, todoTimeline } from '@/widgets/data';
+import { shortCount } from '../count';
+import { cropRect, dragLimit, UNTOUCHED } from '../crop';
 import { dateKey, formatDuration, formatRange, parseDateKey } from '../dates';
 import { planReminders } from '../reminders';
 import { hasEnded, occursOn, repeatLabel, seriesOverlaps } from '../series';
@@ -151,4 +153,21 @@ test('the moment widget shows the newest one from a friend', () => {
   const people = [person('me', '2026-01-05T09:00:00Z'), person('a', '2026-01-05T07:00:00Z'), person('b', '2026-01-05T08:00:00Z'), person('c')];
   expect(latestMoment(people, 'me')?.moment._id).toBe('m-b');
   expect(latestMoment([person('me', '2026-01-05T09:00:00Z')], 'me')).toBeNull();
+});
+
+test('counts next to an icon stay short', () => {
+  expect([0, 950, 1000, 1290, 17_400, 999_999, 3_460_000].map(shortCount)).toEqual(['0', '950', '1K', '1.2K', '17K', '999K', '3.4M']);
+});
+
+test('cropping takes the part of the photo inside the frame, and never leaves the photo', () => {
+  const photo = { width: 4000, height: 3000 };
+  expect(cropRect(photo, UNTOUCHED)).toEqual({ width: 4000, height: 3000, originX: 0, originY: 0 });
+  const square = { ...UNTOUCHED, ratio: 1 };
+  expect(cropRect(photo, square)).toEqual({ width: 3000, height: 3000, originX: 500, originY: 0 });
+  // Dragged all the way right, the left edge of the photo shows
+  const { x } = dragLimit(photo, 1, 1);
+  expect(cropRect(photo, { ...square, x }).originX).toBe(0);
+  expect(cropRect(photo, { ...square, x: -x }).originX).toBe(1000);
+  expect(cropRect(photo, { ...square, zoom: 2 })).toEqual({ width: 1500, height: 1500, originX: 1250, originY: 750 });
+  expect(cropRect(photo, { ...square, x: 9, y: -9 })).toEqual({ width: 3000, height: 3000, originX: 0, originY: 0 });
 });

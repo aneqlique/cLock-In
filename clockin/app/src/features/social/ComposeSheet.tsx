@@ -6,6 +6,7 @@ import { Button, Chip, ChipRow, Icon } from '@/components/buttons';
 import { confirm, EmptyState, toast } from '@/components/feedback';
 import { ErrorNote, Field, FieldLabel, PickerSheet } from '@/components/fields';
 import { Panel } from '@/components/Panel';
+import { useCropper } from '@/components/photos/CropSheet';
 import { Photo } from '@/components/photos/Photo';
 import { Sheet } from '@/components/Sheet';
 import { Tap } from '@/components/Tap';
@@ -14,7 +15,7 @@ import { categoryIcon } from '@/lib/categories';
 import { addDays, dateKey, formatDay, parseDateKey } from '@/lib/dates';
 import { entryDate } from '@/lib/tasks';
 import type { Audience, Post, Task } from '@/lib/types';
-import { useCategories, useTasks } from '@/state/data';
+import { useCategories, usePatchTask, useTasks } from '@/state/data';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 import { AudiencePicker } from './audience';
@@ -50,6 +51,9 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
   const [calendar, setCalendar] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cropper, crop] = useCropper();
+  const [cropping, setCropping] = useState(false);
+  const patchTask = usePatchTask();
 
   const finished = useMemo(
     () =>
@@ -65,13 +69,30 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
   const chips = recent.includes(day) ? recent : [...recent, day];
   // Older posts may mix days, so what's picked always shows
   const shown = finished.filter((t) => dayOf(t) === day || picked.includes(t._id));
-  const photos = finished.filter((t) => picked.includes(t._id)).reduce((n, t) => n + (t.images?.length ?? 0), 0);
+  const chosen = picked.flatMap((id) => finished.find((t) => t._id === id) ?? []);
+  const photos = chosen.reduce((n, t) => n + (t.images?.length ?? 0), 0);
 
   const toggle = (id: string) => {
     setError(null);
     if (picked.includes(id)) return setPicked(picked.filter((p) => p !== id));
     if (picked.length >= MAX_TASKS) return toast(`A post can have up to ${MAX_TASKS} tasks.`);
     setPicked([...picked, id]);
+  };
+
+  const cropPhoto = async (task: Task, i: number) => {
+    const images = task.images ?? [];
+    const cropped = await crop([images[i]]);
+    if (!cropped || cropped[0] === images[i]) return;
+    setCropping(true);
+    try {
+      const [url] = await api.uploadImages([{ uri: cropped[0] }]);
+      patchTask(task._id, await api.updateTask(task._id, { images: images.map((uri, j) => (j === i ? url : uri)) }));
+      queries.invalidateQueries({ queryKey: ['posts'] });
+    } catch (e) {
+      toast(`Couldn't save the cropped photo. ${errorMessage(e)}`);
+    } finally {
+      setCropping(false);
+    }
   };
 
   const changeDay = async (next: string) => {
@@ -128,7 +149,7 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
       visible
       onClose={close}
       title={post ? 'Edit post' : 'New post'}
-      footer={<Button label={post ? 'Save changes' : 'Post'} icon={post ? 'check' : 'send'} loading={busy} disabled={!picked.length} onPress={save} />}
+      footer={<Button label={post ? 'Save changes' : 'Post'} icon={post ? 'check' : 'send'} loading={busy} disabled={!picked.length || cropping} onPress={save} />}
     >
       <ErrorNote message={error} />
       <Panel style={{ gap: space.lg }}>
@@ -139,6 +160,26 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
         </View>
       </Panel>
       <ExtrasPanel value={extras} onChange={setExtras} />
+      {photos > 0 && (
+        <Panel style={{ gap: space.md }}>
+          <View>
+            <Text variant="title" accessibilityRole="header">Photos</Text>
+            <Text variant="small" muted>{cropping ? 'Saving the cropped photo…' : 'Tap one to crop it. It changes in your Journal too.'}</Text>
+          </View>
+          <ChipRow>
+            {chosen.flatMap((t) =>
+              (t.images ?? []).map((uri, i) => (
+                <Tap key={`${t._id}-${i}`} haptic disabled={busy || cropping} accessibilityLabel={`Crop photo ${i + 1} of ${t.taskTitle}`} onPress={() => void cropPhoto(t, i)}>
+                  <Photo uri={uri} style={{ width: 92, height: 92, borderRadius: radius.md }} />
+                  <View pointerEvents="none" style={{ position: 'absolute', right: 6, bottom: 6, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000A6' }}>
+                    <Icon name="crop" size={15} color="#FFFFFF" />
+                  </View>
+                </Tap>
+              ))
+            )}
+          </ChipRow>
+        </Panel>
+      )}
       <Panel style={{ gap: space.md }}>
         <View>
           <Text variant="title" accessibilityRole="header">Tasks</Text>
@@ -160,6 +201,7 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
             message={finished.length ? undefined : 'Complete a task on the Clock, then you can post it.'}
           />
         )}
+        {cropper}
         <PickerSheet
           open={calendar}
           title="Choose a day"
