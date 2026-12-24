@@ -1,7 +1,9 @@
 import { placeNames } from '@/features/social/places';
 import { partStart, toSongs } from '@/features/social/songs';
 import { clockTimeline, latestMoment, todoTimeline } from '@/widgets/data';
+import { lookOf, outfitFor } from '../character';
 import { shortCount } from '../count';
+import { findCategory, READY_MADE } from '../categories';
 import { cropRect, dragLimit, UNTOUCHED } from '../crop';
 import { dateKey, formatDuration, formatRange, parseDateKey } from '../dates';
 import { planReminders } from '../reminders';
@@ -153,6 +155,19 @@ test('the moment widget shows the newest one from a friend', () => {
   const people = [person('me', '2026-01-05T09:00:00Z'), person('a', '2026-01-05T07:00:00Z'), person('b', '2026-01-05T08:00:00Z'), person('c')];
   expect(latestMoment(people, 'me')?.moment._id).toBe('m-b');
   expect(latestMoment([person('me', '2026-01-05T09:00:00Z')], 'me')).toBeNull();
+});
+
+test('the character dresses for the category, and the ones you make share the free outfit', () => {
+  const idle = { category: null, night: false, allDone: false };
+  expect(new Set(READY_MADE.map((c) => outfitFor(c.key))).size).toBe(READY_MADE.length);
+  expect(outfitFor('side-project-ab12')).toBe('free');
+  expect(outfitFor('constructor')).toBe('free');
+  expect(lookOf({ ...idle, category: { key: 'work', name: 'Work' } })).toEqual({ kind: 'boy', outfit: 'work', label: 'Working' });
+  expect(lookOf({ ...idle, category: { key: 'work', name: 'Cafe job' } })).toEqual({ kind: 'boy', outfit: 'work', label: 'Cafe job' });
+  expect(lookOf({ ...idle, character: 'girl' }).kind).toBe('girl');
+  expect(lookOf(idle).outfit).toBe('free');
+  expect(lookOf({ ...idle, allDone: true }).outfit).toBe('party');
+  expect(lookOf({ ...idle, night: true, allDone: true }).outfit).toBe('night');
 });
 
 test('counts next to an icon stay short', () => {

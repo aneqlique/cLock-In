@@ -2,13 +2,16 @@ import * as Haptics from 'expo-haptics';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { errorMessage } from '@/api';
-import { Icon } from '@/components/buttons';
+import { Chip, Icon } from '@/components/buttons';
 import { CategoryChip } from '@/components/CategoryChip';
 import { ErrorNote, Field, FieldLabel } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { Sheet } from '@/components/Sheet';
 import { Tap } from '@/components/Tap';
-import { CATEGORY_ICONS, MAX_CATEGORY_NAME, newCategoryKey, TINT_COUNT, validateCategoryName } from '@/lib/categories';
+import { CharacterPicture } from '@/features/character/Character';
+import { outfitFor } from '@/lib/character';
+import { CATEGORY_ICONS, categoryIcon, MAX_CATEGORY_NAME, newCategoryKey, READY_MADE, TINT_COUNT, validateCategoryName } from '@/lib/categories';
+import { Text } from '@/components/Text';
 import type { Category } from '@/lib/types';
 import { useCategories } from '@/state/data';
 import { useSession } from '@/state/session';
@@ -29,8 +32,10 @@ type Props = {
 export function CategoryEditor({ visible, onClose, existing, onSaved, children }: Props) {
   const { c, tint, onTint } = useTheme();
   const { categories } = useCategories();
-  const { updateUser } = useSession();
+  const { user, updateUser } = useSession();
   const initial = () => ({
+    // Empty while making your own
+    key: existing?.key ?? '',
     name: existing?.name ?? '',
     color: existing?.color ?? categories.length % TINT_COUNT,
     icon: existing?.icon ?? 'spa',
@@ -49,6 +54,7 @@ export function CategoryEditor({ visible, onClose, existing, onSaved, children }
     }
   }
 
+  const ready = READY_MADE.filter((cat) => !categories.some((have) => have.key === cat.key));
   const change = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }));
 
   const save = async () => {
@@ -59,7 +65,7 @@ export function CategoryEditor({ visible, onClose, existing, onSaved, children }
       return;
     }
     const name = draft.name.trim();
-    const saved: Category = { ...draft, name, key: existing?.key ?? newCategoryKey(name) };
+    const saved: Category = { ...draft, name, key: draft.key || newCategoryKey(name) };
     setSaving(true);
     setError(null);
     try {
@@ -82,11 +88,32 @@ export function CategoryEditor({ visible, onClose, existing, onSaved, children }
       title={existing ? 'Edit category' : 'New category'}
       action={{ label: 'Save', onPress: save, loading: saving }}
     >
-      <Panel grain style={{ alignItems: 'center', paddingVertical: space.xxl }}>
+      <Panel grain style={{ alignItems: 'center', gap: space.lg, paddingBottom: space.xl }}>
+        <CharacterPicture kind={user?.character} outfit={outfitFor(draft.key)} width={130} />
         <View style={{ transform: [{ scale: 1.3 }] }}>
           <CategoryChip category={{ ...draft, key: 'preview', name: draft.name.trim() || 'Category' }} />
         </View>
       </Panel>
+      {!existing && ready.length > 0 && (
+        <Panel>
+          <FieldLabel>With their own outfit</FieldLabel>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {ready.map((cat) => {
+              const on = cat.key === draft.key;
+              return (
+                <Chip
+                  key={cat.key} label={cat.name} icon={categoryIcon(cat.icon)} tone="accent" selected={on}
+                  onPress={() => {
+                    setDraft(on ? initial() : cat);
+                    setError(null);
+                  }}
+                />
+              );
+            })}
+          </View>
+          <Text variant="small" muted style={{ paddingTop: space.md }}>Or name your own below. It wears the Free time outfit.</Text>
+        </Panel>
+      )}
       <ErrorNote message={error} />
       <Panel>
         <Field
@@ -97,7 +124,6 @@ export function CategoryEditor({ visible, onClose, existing, onSaved, children }
             change({ name });
             setError(null);
           }}
-          autoFocus={!existing}
           autoCapitalize="words"
           maxLength={MAX_CATEGORY_NAME}
           returnKeyType="done"

@@ -10,6 +10,7 @@ import { Panel } from '@/components/Panel';
 import { HeaderPanel, Screen } from '@/components/Screen';
 import { Sheet, SheetOption } from '@/components/Sheet';
 import { Text } from '@/components/Text';
+import { CharacterPicker } from '@/features/character/CharacterPicker';
 import { ClockStylePicker } from '@/features/settings/ClockStylePicker';
 import { EditProfileSheet } from '@/features/social/EditProfileSheet';
 import type { NotificationSettings } from '@/lib/types';
@@ -104,6 +105,10 @@ export default function SettingsScreen() {
               <FieldLabel>Clock</FieldLabel>
               <ClockStylePicker />
             </View>
+            <View>
+              <FieldLabel>Character</FieldLabel>
+              <CharacterPicker value={user.character} onChange={(character) => void save({ character })} width={92} />
+            </View>
           </View>
         </Section>
 
@@ -129,6 +134,12 @@ export default function SettingsScreen() {
             title="Private account"
             hint={user.isPrivate ? 'Only followers you approve can see your posts' : 'Everyone can see your posts'}
             right={<Toggle label="Private account" value={!!user.isPrivate} onChange={(isPrivate) => void save({ isPrivate })} />}
+          />
+          <Row
+            icon="face"
+            title="Share my status with friends"
+            hint={user.shareStatus === false ? 'Only you see your character' : 'Friends see the kind of task you are on, never its name'}
+            right={<Toggle label="Share my status with friends" value={user.shareStatus !== false} onChange={(shareStatus) => void save({ shareStatus })} />}
           />
           <Row icon="block" title="Blocked accounts" onPress={() => router.push('/blocked')} />
         </Section>

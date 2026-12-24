@@ -4,24 +4,27 @@ import { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { api, errorMessage } from '@/api';
 import { CircleButton, Icon } from '@/components/buttons';
+import { Creature } from '@/components/Creature';
 import { EmptyState, Skeleton, confirm, toast } from '@/components/feedback';
 import { Panel } from '@/components/Panel';
 import { HeaderPanel, Screen } from '@/components/Screen';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
+import { CharacterFace } from '@/features/character/CharacterFace';
 import { Dial } from '@/features/clock/Dial';
 import { NowCard } from '@/features/clock/NowCard';
 import { OverdueSheet } from '@/features/clock/OverdueSheet';
 import { ScopeSheet } from '@/features/clock/ScopeSheet';
 import { TaskCard } from '@/features/clock/TaskCard';
 import { TaskSheet } from '@/features/clock/TaskSheet';
+import { useFinishTask } from '@/features/clock/useFinishTask';
 import { useHiddenTasks } from '@/features/clock/useHiddenTasks';
 import { useOverdue } from '@/features/clock/useOverdue';
 import { JournalEntrySheet } from '@/features/journal/JournalEntrySheet';
 import { formatClock, formatDay, greeting, isSameDay } from '@/lib/dates';
 import { isActiveAt, isOnClock, sortForClock, type ClockTask } from '@/lib/tasks';
 import type { Task } from '@/lib/types';
-import { setClockStyle, useClockStyle } from '@/state/clockStyle';
+import { setShowCharacter, useClockStyle, useShowCharacter } from '@/state/clockStyle';
 import { useCategories, useClockTasks, useNow, usePatchTask, useRefreshTasks, useSeries } from '@/state/data';
 import { useUse24h, useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -34,9 +37,11 @@ export default function ClockScreen() {
   const now = useNow();
   const { width } = useWindowDimensions();
   const style = useClockStyle();
+  const showCharacter = useShowCharacter();
   const queries = useQueryClient();
   const refresh = useRefreshTasks();
   const patchTask = usePatchTask();
+  const finishTask = useFinishTask();
   const { clockTasks, isPending, isError, error } = useClockTasks();
   const series = useSeries();
   const { hidden, hide, unhide } = useHiddenTasks(user._id);
@@ -91,19 +96,9 @@ export default function ClockScreen() {
 
   /** With `at`, the answer to an overdue check-in: another sheet is open, so no journal shortcut. */
   const finish = async (task: ClockTask, at?: Date) => {
-    const change = task.done
-      ? ({ status: 'pending' } as const)
-      : ({ status: 'completed', completedAt: (at ?? new Date()).toISOString() } as const);
-    patchTask(task.id, change);
-    try {
-      const updated = await api.updateTask(task.id, change);
-      refresh().catch(() => {});
-      if (!task.done) {
-        toast(`Nice! "${task.title}" is done.`, at ? undefined : { label: 'Add to journal', onPress: () => setJournalTask(updated) });
-      }
-    } catch (e) {
-      patchTask(task.id, { status: task.raw.status, completedAt: task.raw.completedAt });
-      toast(`Couldn't update the task. ${errorMessage(e)}`);
+    const updated = await finishTask(task, at);
+    if (updated && !task.done) {
+      toast(`Nice! "${task.title}" is done.`, at ? undefined : { label: 'Add to journal', onPress: () => setJournalTask(updated) });
     }
   };
 
@@ -149,17 +144,23 @@ export default function ClockScreen() {
             subtitle={`${greeting(now)} · ${formatDay(now)}`}
             left={
               <CircleButton
-                icon={style === 'cute' ? 'schedule' : 'face'}
-                label={style === 'cute' ? 'Switch to the classic clock' : 'Switch to the cute clock'}
-                onPress={() => setClockStyle(style === 'cute' ? 'classic' : 'cute')}
-              />
+                icon="schedule"
+                label={showCharacter ? 'Show the clock' : 'Show your character'}
+                onPress={() => setShowCharacter(!showCharacter)}
+              >
+                {showCharacter ? undefined : <Creature width={29} color={c.text} handColor={c.circle} />}
+              </CircleButton>
             }
             right={<CircleButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />}
           />
         }
       >
         <Panel padded={false} style={{ alignItems: 'center', padding: space.md, paddingBottom: space.xl, gap: space.lg }}>
-          <Dial size={dialSize} style={style} tasks={visible} current={current} next={next} now={now} onTaskPress={openEditor} />
+          {showCharacter ? (
+            <CharacterFace size={dialSize} tasks={onClock} now={now} />
+          ) : (
+            <Dial size={dialSize} style={style} tasks={visible} current={current} next={next} now={now} onTaskPress={openEditor} />
+          )}
           <Progress tasks={visible} />
           <Legend tasks={visible} />
         </Panel>

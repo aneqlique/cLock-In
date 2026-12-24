@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
@@ -7,6 +8,8 @@ import { Panel } from '@/components/Panel';
 import { Photo } from '@/components/photos/Photo';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
+import { CharacterPicture } from '@/features/character/Character';
+import { lookOf } from '@/lib/character';
 import { useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -19,6 +22,7 @@ const SIZE = 66;
 /** You and your friends in a row, on top of the Feed. */
 export function MomentsStrip() {
   const { c } = useTheme();
+  const router = useRouter();
   const { _id: me } = useUser();
   const { data } = useMoments();
   const current = useCurrentTask();
@@ -36,16 +40,17 @@ export function MomentsStrip() {
           </View>
         </Bubble>
         {data
-          .filter((p) => p.moments.length > 0 || p.streak > 0)
+          .filter((p) => p.moments.length > 0 || p.streak > 0 || (p.status && p.user._id !== me))
           .map((p) => {
             const mine = p.user._id === me;
+            const look = p.status && lookOf(p.status);
             const name = mine ? 'You' : p.user.firstName || p.user.username;
             return (
               <Bubble
                 key={p.user._id}
                 label={name}
-                accessibilityLabel={`${name}, ${p.moments.length} ${p.moments.length === 1 ? 'moment' : 'moments'}${p.streak ? `, ${p.streak} day streak` : ''}`}
-                onPress={() => setOpenId(p.user._id)}
+                accessibilityLabel={`${name}, ${p.moments.length} ${p.moments.length === 1 ? 'moment' : 'moments'}${p.streak ? `, ${p.streak} day streak` : ''}${look ? `, ${look.label}` : ''}`}
+                onPress={() => (p.moments.length ? setOpenId(p.user._id) : router.push({ pathname: '/user/[id]', params: { id: p.user._id } }))}
               >
                 <View style={{ padding: 3, borderRadius: SIZE, borderWidth: 2, borderColor: p.moments.length ? c.sand : c.outline }}>
                   {p.moments.length ? (
@@ -54,6 +59,11 @@ export function MomentsStrip() {
                     <Avatar uri={p.user.profilePicture} name={p.user.username} size={SIZE - 10} />
                   )}
                 </View>
+                {look && (
+                  <View style={{ position: 'absolute', left: -6, bottom: -6 }}>
+                    <CharacterPicture kind={look.kind} outfit={look.outfit} width={34} />
+                  </View>
+                )}
                 {p.streak > 0 && <Streak days={p.streak} />}
               </Bubble>
             );

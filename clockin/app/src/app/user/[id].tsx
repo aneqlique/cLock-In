@@ -9,6 +9,7 @@ import { FollowButton } from '@/features/social/FollowButton';
 import { usePerson, useRelationActions, type Connection } from '@/features/social/people';
 import { PostList } from '@/features/social/PostList';
 import { ProfileCard } from '@/features/social/ProfileCard';
+import { lookOf } from '@/lib/character';
 import type { PersonDetails } from '@/lib/types';
 import { usePosts } from '@/state/data';
 
@@ -61,6 +62,7 @@ function Profile({ person, reload }: { person: PersonDetails; reload: () => Prom
         top={
           <ProfileCard
             person={person}
+            look={person.status && lookOf(person.status)}
             note={!friends && followsYou === 'accepted' ? 'follows you' : undefined}
             stats={[
               [{ label: 'Posts', value: counts.posts }, { label: 'Friends', value: counts.friends, onPress: open('friends') }],

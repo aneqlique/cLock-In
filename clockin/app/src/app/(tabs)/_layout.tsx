@@ -7,6 +7,7 @@ import { syncReminders } from '@/lib/notifications';
 import { useClockTasks, useSeries } from '@/state/data';
 import { useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useTimeZone } from '@/features/character/useTimeZone';
 import { WidgetSync } from '@/widgets/WidgetSync';
 
 const ITEMS: NavItem[] = [
@@ -39,6 +40,7 @@ export default function TabsLayout() {
   const { c } = useTheme();
   useReminderSync();
   useReminderTaps();
+  useTimeZone();
   return (
     <>
       <WidgetSync />
