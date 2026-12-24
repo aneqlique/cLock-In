@@ -14,6 +14,8 @@ export type Task = {
   setPublic: boolean;
   /** Who sees it once shared; missing on older tasks, which means everyone */
   audience?: Audience;
+  song?: Song | null;
+  place?: string | null;
   completedAt?: string;
   /** The user's local day, "YYYY-MM-DD"; older tasks only have createdAt */
   date?: string;
@@ -25,7 +27,7 @@ export type Task = {
 };
 
 export type TaskInput = Pick<Task, 'taskTitle' | 'category' | 'timeRange'> & { description?: string; alarm?: Alarm };
-export type TaskUpdate = Partial<TaskInput & Pick<Task, 'status' | 'images' | 'setPublic' | 'audience' | 'completedAt'>>;
+export type TaskUpdate = Partial<TaskInput & Pick<Task, 'status' | 'images' | 'setPublic' | 'audience' | 'song' | 'place' | 'completedAt'>>;
 
 /** Days are 1 = Monday … 7 = Sunday; endDate is "YYYY-MM-DD" or null. */
 export type RepeatRule = { days: number[]; endDate: string | null };
@@ -50,6 +52,8 @@ export type User = {
   profilePicture: string;
   bio?: string;
   isPrivate?: boolean;
+  /** False until a new account finishes its first setup */
+  onboarded?: boolean;
   theme: 'light' | 'dark' | 'system';
   timeFormat: '12h' | '24h';
   notificationSettings: NotificationSettings;
@@ -66,7 +70,7 @@ export type Comment = {
 };
 
 /** One finished task inside a post of several. */
-export type PostTask = Pick<Post, 'taskTitle' | 'category' | 'categoryLabel' | 'categoryColor' | 'categoryIcon' | 'timeRange' | 'images'> & {
+export type PostTask = Pick<Post, 'taskTitle' | 'category' | 'categoryLabel' | 'categoryColor' | 'categoryIcon' | 'timeRange' | 'description' | 'images'> & {
   taskId: string;
 };
 
@@ -115,4 +119,31 @@ export type Person = Pick<User, '_id' | 'username' | 'firstName' | 'lastName' | 
 export type PersonDetails = Person & {
   canSeePosts: boolean;
   counts: { followers: number; following: number; friends: number; posts: number };
+};
+
+/** A photo of what someone was doing, for friends only. */
+export type Moment = Pick<Post, '_id' | 'taskTitle' | 'category' | 'categoryLabel' | 'categoryColor' | 'categoryIcon' | 'createdAt'> & {
+  taskId: string;
+  image: string;
+  note?: string;
+};
+
+/** `streak` counts days in a row on which you both shared a moment. */
+export type MomentPerson = { user: Pick<User, '_id' | 'username' | 'firstName' | 'profilePicture'>; streak: number; moments: Moment[] };
+
+/** Something someone did that you might want to know about. */
+export type Notification = {
+  _id: string;
+  /** follow: started following you; accepted: let you follow them */
+  kind: 'follow' | 'accepted' | 'like' | 'comment' | 'moment';
+  from: Pick<User, '_id' | 'username' | 'firstName' | 'lastName' | 'profilePicture'>;
+  postId?: string;
+  momentId?: string;
+  /** The task the post or moment is about, and its photo */
+  title?: string;
+  image?: string;
+  /** Start of the comment */
+  text?: string;
+  read: boolean;
+  createdAt: string;
 };

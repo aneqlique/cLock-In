@@ -1,5 +1,5 @@
 import { preparePhoto } from '@/lib/photos';
-import type { Audience, Comment, FeedScope, Person, PersonDetails, Post, Relation, RepeatRule, Series, Song, Task, TaskInput, TaskUpdate, User } from '@/lib/types';
+import type { Audience, Comment, FeedScope, Moment, MomentPerson, Notification, Person, PersonDetails, Post, Relation, RepeatRule, Series, Song, Task, TaskInput, TaskUpdate, User } from '@/lib/types';
 import { request } from './client';
 
 export { ApiError, errorMessage } from './client';
@@ -9,7 +9,7 @@ export type UserUpdate = Partial<Omit<User, '_id'>>;
 
 /** null takes the song or place off */
 export type PostExtras = { song: Song | null; place: string | null };
-export type PostUpdate = Partial<{ taskIds: string[]; caption: string; audience: Audience } & PostExtras>;
+export type PostUpdate = Partial<{ taskIds: string[]; timeZone: string; caption: string; audience: Audience } & PostExtras>;
 
 export const api = {
   register: (input: RegisterInput) => request<User>('POST', '/users', input),
@@ -44,10 +44,18 @@ export const api = {
   addComment: (postId: string, comment: string) =>
     request<{ comments: Comment[] }>('POST', `/posts/${postId}/comment`, { comment }),
 
-  /** One post with several finished tasks */
-  createPost: (body: { taskIds: string[]; caption: string; audience: Audience } & PostExtras) => request<Post>('POST', '/posts/group', body),
+  /** One post with several finished tasks from the same day, in this time zone */
+  createPost: (body: { taskIds: string[]; timeZone: string; caption: string; audience: Audience } & PostExtras) => request<Post>('POST', '/posts/group', body),
   updatePost: (id: string, body: PostUpdate) => request<Post>('PUT', `/posts/${id}`, body),
   deletePost: (id: string) => request<{ message: string }>('DELETE', `/posts/${id}`),
+
+  /** `date` is the local day, for streaks. */
+  moments: (date: string) => request<MomentPerson[]>('GET', `/moments?date=${date}`),
+  shareMoment: (body: { taskId: string; image: string; note: string; date: string }) => request<Moment>('POST', '/moments', body),
+  deleteMoment: (id: string) => request<{ message: string }>('DELETE', `/moments/${id}`),
+
+  notifications: () => request<Notification[]>('GET', '/notifications'),
+  readNotifications: () => request<{ message: string }>('POST', '/notifications/read'),
 
   searchPeople: (q: string) => request<Person[]>('GET', `/people?q=${encodeURIComponent(q)}`),
   person: (id: string) => request<PersonDetails>('GET', `/people/${id}`),
