@@ -19,6 +19,7 @@ class CategoriesScreen extends StatefulWidget {
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
   List<Map<String, dynamic>> _tasks = [];
+  List<Map<String, dynamic>> _series = [];
   bool _busy = false;
 
   @override
@@ -34,8 +35,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   Future<void> _loadTasks() async {
     try {
-      final list = await ApiService.getTasks(await _token());
-      if (mounted) setState(() => _tasks = list.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList());
+      final token = await _token();
+      final list = await ApiService.getTasks(token);
+      final rules = await ApiService.getSeries(token);
+      List<Map<String, dynamic>> maps(List l) => l.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList();
+      if (!mounted) return;
+      setState(() {
+        _tasks = maps(list);
+        _series = maps(rules);
+      });
     } catch (_) {}
   }
 
@@ -53,9 +61,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       return;
     }
     final using = _tasks.where((t) => (t['category'] ?? '').toString() == cat.key).toList();
+    final repeating = _series.where((s) => (s['category'] ?? '').toString() == cat.key).toList();
+    // Repeating tasks that have no day of their own yet count too.
+    final count = using.length +
+        repeating.where((s) => !using.any((t) => t['series']?.toString() == s['_id'].toString())).length;
     String? moveTo;
-    if (using.isNotEmpty) {
-      moveTo = await _pickMoveTarget(cat, using.length);
+    if (count > 0) {
+      moveTo = await _pickMoveTarget(cat, count);
       if (moveTo == null) return;
     } else {
       final ok = await showConfirmDialog(
@@ -71,6 +83,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     try {
       if (moveTo != null) {
         final token = await _token();
+        for (final s in repeating) {
+          await ApiService.updateSeries(token, s['_id'].toString(), {'category': moveTo});
+        }
         for (final t in using) {
           final id = (t['_id'] ?? t['id'] ?? '').toString();
           if (id.isNotEmpty) await ApiService.updateTask(token, id, {'category': moveTo});
@@ -84,7 +99,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           context,
           moveTo == null
               ? 'Deleted "${cat.name}"'
-              : 'Deleted "${cat.name}" and moved ${using.length} ${using.length == 1 ? 'task' : 'tasks'} to ${ctrl.byKey(moveTo).name}',
+              : 'Deleted "${cat.name}" and moved $count ${count == 1 ? 'task' : 'tasks'} to ${ctrl.byKey(moveTo).name}',
         );
       }
     } catch (e) {

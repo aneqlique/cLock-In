@@ -10,18 +10,19 @@ const app = require('../app');
 const User = require('../models/User');
 const Post = require('../models/Post');
 const Task = require('../models/Task');
+const Series = require('../models/Series');
 
 let mongo;
 before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
-  await User.init(); // unique indexes
+  await Promise.all([User.init(), Task.init()]); // unique indexes
 });
 after(async () => {
   await mongoose.disconnect();
   await mongo?.stop();
 });
-beforeEach(() => Promise.all([User.deleteMany(), Task.deleteMany(), Post.deleteMany()]));
+beforeEach(() => Promise.all([User.deleteMany(), Task.deleteMany(), Post.deleteMany(), Series.deleteMany()]));
 
 const signUp = async (username) => {
   const profile = { firstName: 'Test', lastName: 'User', username, email: `${username}@example.com` };
@@ -64,7 +65,7 @@ test('every private endpoint needs a token, and users cannot be listed', async (
   for (const [method, path] of [
     ['get', '/users/me'], ['put', `/users/${id}`], ['delete', `/users/${id}`],
     ['get', '/tasks'], ['put', `/tasks/${id}`], ['delete', `/tasks/${id}`],
-    ['get', '/posts'], ['post', '/upload'],
+    ['get', '/series'], ['put', `/series/${id}`], ['get', '/posts'], ['post', '/upload'],
   ]) {
     await request(app)[method](`/api${path}`).expect(401);
   }
@@ -141,6 +142,84 @@ test('likes toggle, comments validate, and deleting an account cleans up', async
   await ana.api('delete', `/users/${ana.id}`).expect(200);
   assert.equal(await Post.countDocuments(), 0);
   assert.equal(await Task.countDocuments(), 0);
+});
+
+// 2026-01-05 is a Monday
+const weekdays = { ...newTask, days: [1, 2, 3, 4, 5], startDate: '2026-01-05' };
+const tasksOn = async (user, date) =>
+  (await user.api('get', `/tasks?date=${date}`).expect(200)).body.tasks.filter((t) => t.date === date);
+
+test('a repeating task appears once on each chosen day, with its own status', async () => {
+  const ana = await signUp('ana');
+  const { body } = await ana.api('post', '/series', { ...weekdays, endDate: '2026-01-13' }).expect(201);
+  assert.equal(body.task.date, '2026-01-05');
+  await ana.api('put', `/tasks/${body.task._id}`, { status: 'completed' }).expect(200);
+
+  await Promise.all([1, 2, 3, 4].map(() => ana.api('get', '/tasks?date=2026-01-06').expect(200)));
+  const tuesday = await tasksOn(ana, '2026-01-06');
+  assert.equal(tuesday.length, 1);
+  assert.equal(tuesday[0].status, 'pending');
+  assert.equal(tuesday[0].taskTitle, 'Read');
+
+  assert.equal((await tasksOn(ana, '2026-01-10')).length, 0); // Saturday
+  assert.equal((await tasksOn(ana, '2026-01-02')).length, 0); // before it starts
+  assert.equal((await tasksOn(ana, '2026-01-13')).length, 1); // last day
+  assert.equal((await tasksOn(ana, '2026-01-14')).length, 0); // after it ends
+  await ana.api('get', '/tasks?date=2026-02-31').expect(400);
+});
+
+test('a rule that skips its first day creates no task yet', async () => {
+  const ana = await signUp('ana');
+  const { body } = await ana.api('post', '/series', { ...weekdays, days: [3] }).expect(201);
+  assert.equal(body.task, null);
+  assert.equal((await tasksOn(ana, '2026-01-07')).length, 1);
+});
+
+test('deleting one day keeps it deleted; stopping keeps past days', async () => {
+  const ana = await signUp('ana');
+  const { body } = await ana.api('post', '/series', weekdays).expect(201);
+  const [tuesday] = await tasksOn(ana, '2026-01-06');
+  await ana.api('delete', `/tasks/${tuesday._id}`).expect(200);
+  assert.equal((await tasksOn(ana, '2026-01-06')).length, 0);
+  const [wednesday] = await tasksOn(ana, '2026-01-07');
+  assert.ok(wednesday);
+
+  await ana.api('delete', `/series/${body.series._id}?taskId=${wednesday._id}`).expect(200);
+  assert.equal((await tasksOn(ana, '2026-01-07')).length, 0);
+  assert.equal((await tasksOn(ana, '2026-01-08')).length, 0);
+  const [monday] = await tasksOn(ana, '2026-01-05');
+  assert.equal(monday.series, undefined);
+});
+
+test('editing one day or this and future days', async () => {
+  const ana = await signUp('ana');
+  const { body } = await ana.api('post', '/series', weekdays).expect(201);
+  const [tuesday] = await tasksOn(ana, '2026-01-06');
+  await ana.api('put', `/tasks/${tuesday._id}`, { taskTitle: 'Only today' }).expect(200);
+  const [wednesday] = await tasksOn(ana, '2026-01-07');
+  assert.equal(wednesday.taskTitle, 'Read');
+
+  await ana.api('put', `/series/${body.series._id}`, { taskId: wednesday._id, taskTitle: 'New', timeRange: '10:00-11:00' }).expect(200);
+  assert.equal((await tasksOn(ana, '2026-01-07'))[0].taskTitle, 'New');
+  assert.equal((await tasksOn(ana, '2026-01-08'))[0].timeRange, '10:00-11:00');
+  assert.equal((await tasksOn(ana, '2026-01-05'))[0].taskTitle, 'Read');
+});
+
+test('an existing task can start repeating, and bad rules are refused', async () => {
+  const ana = await signUp('ana');
+  const bo = await signUp('bo');
+  const task = await makeTask(ana);
+  await bo.api('post', '/series', { ...weekdays, taskId: task._id }).expect(404);
+  await ana.api('post', '/series', { ...weekdays, days: [] }).expect(400);
+  await ana.api('post', '/series', { ...weekdays, days: [9] }).expect(400);
+  await ana.api('post', '/series', { ...weekdays, endDate: '2026-01-01' }).expect(400);
+  assert.equal(await Series.countDocuments(), 0);
+
+  const { body } = await ana.api('post', '/series', { ...weekdays, taskId: task._id }).expect(201);
+  assert.equal(body.task._id, task._id);
+  assert.equal((await tasksOn(ana, '2026-01-05')).length, 1);
+  await bo.api('put', `/series/${body.series._id}`, { taskTitle: 'x' }).expect(404);
+  await bo.api('delete', `/series/${body.series._id}`).expect(404);
 });
 
 test('repeated failed logins are slowed down', async () => {

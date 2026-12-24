@@ -76,6 +76,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
   - The task happening now is highlighted.
   - Hide finished tasks to clear the dial.
 - **Auto-reset at midnight.** Tasks belong to the day they were created and leave the clock automatically at midnight. Overnight tasks stay until they end.
+- **Repeating tasks.** Repeat every day, on weekdays or on any days you pick, with an optional end date. Each day keeps its own status, photos and journal entry. Edit or delete just one day, or this and future days.
 - **Overlap protection.** You can't double-book a time slot that already has an active task.
 
 ### ✍️ Tasks
@@ -274,6 +275,11 @@ All endpoints are prefixed with `/api`. 🔒 means the request needs an `Authori
 | `POST` | `/tasks` 🔒 | Create a task |
 | `PUT` | `/tasks/:id` 🔒 | Update a task; setting `setPublic` creates or removes its post |
 | `DELETE` | `/tasks/:id` 🔒 | Delete a task and its post |
+| `GET` | `/tasks?date=YYYY-MM-DD` 🔒 | Same, after creating that day's repeating tasks |
+| `GET` | `/series` 🔒 | Get your repeating rules |
+| `POST` | `/series` 🔒 | Start a repeating task (`days` 1–7 from Monday, `startDate`, optional `endDate` and `taskId`) |
+| `PUT` | `/series/:id` 🔒 | Change future days, plus the task in `taskId` |
+| `DELETE` | `/series/:id` 🔒 | Stop repeating; `?taskId=` also deletes that day's task |
 | `POST` | `/upload` 🔒 | Upload up to 10 images (multipart field `images`); returns Cloudinary URLs |
 | `GET` | `/posts` 🔒 | Get all public posts (newest first) |
 | `POST` | `/posts` 🔒 | Create, update or remove a post for a task |

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/config/theme.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/notifications_service.dart';
 import '../../../core/services/user_service.dart';
 import '../../../core/state/app_settings.dart';
 import '../../../core/state/category_controller.dart';
@@ -153,6 +154,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'ringtone': _ringtone,
         }
       });
+      _sync?.bump(this); // the Clock tab reschedules reminders
     } catch (e) {
       if (mounted) showAppSnack(context, 'Failed to update: ${friendlyError(e)}');
     }
@@ -168,6 +170,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!ok || !mounted) return;
     final categories = context.read<CategoryController>();
     await UserService().logout();
+    await NotificationService.cancelAll();
     categories.reset();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);

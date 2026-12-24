@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Task = require('../models/Task');
 const Post = require('../models/Post');
+const Series = require('../models/Series');
 const { HttpError, pick } = require('../utils/http');
 
 const REGISTER_FIELDS = ['firstName', 'lastName', 'email', 'username'];
@@ -74,6 +75,7 @@ const updateUser = async (req, res) => {
 const deleteUser = async (req, res) => {
   requireSelf(req);
   const userId = req.user.id;
+  await Series.deleteMany({ user: userId });
   await Task.deleteMany({ user: userId });
   await Post.deleteMany({ userId });
   await Post.updateMany({ 'comments.userId': userId }, { $pull: { comments: { userId } } });

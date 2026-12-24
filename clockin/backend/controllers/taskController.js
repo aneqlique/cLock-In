@@ -1,6 +1,8 @@
 const Task = require('../models/Task');
 const User = require('../models/User');
 const { publishTask, unpublishTask } = require('../services/postService');
+const { createOccurrencesFor, skipDate } = require('../services/seriesService');
+const { isDateString } = require('../utils/dates');
 const { HttpError, pick } = require('../utils/http');
 
 const EDITABLE_FIELDS = [
@@ -23,13 +25,19 @@ const syncPost = async (task) => {
   return publishTask(task, user);
 };
 
+// With ?date=YYYY-MM-DD, first creates that day's repeating tasks.
 const getTask = async (req, res) => {
+  const { date } = req.query;
+  if (date !== undefined) {
+    if (!isDateString(date)) throw new HttpError(400, 'Invalid date');
+    await createOccurrencesFor(req.user.id, date);
+  }
   const tasks = await Task.find({ user: req.user.id });
   res.json({ tasks });
 };
 
 const createTask = async (req, res) => {
-  const task = await Task.create({ ...pick(req.body, EDITABLE_FIELDS), user: req.user.id });
+  const task = await Task.create({ ...pick(req.body, [...EDITABLE_FIELDS, 'date']), user: req.user.id });
   if (task.setPublic) await syncPost(task);
   res.status(201).json(task);
 };
@@ -51,8 +59,11 @@ const updateTask = async (req, res) => {
 };
 
 const deleteTask = async (req, res) => {
-  const task = await Task.findOneAndDelete({ _id: req.params.id, user: req.user.id });
+  const task = await Task.findOne({ _id: req.params.id, user: req.user.id });
   if (!task) throw new HttpError(404, 'Task not found');
+  // Skip the day first, so a refresh at the same moment can't bring it back
+  if (task.series) await skipDate(task.series, task.date);
+  await task.deleteOne();
   await unpublishTask(task._id);
   res.json({ message: 'Task deleted successfully' });
 };

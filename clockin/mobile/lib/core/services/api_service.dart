@@ -10,12 +10,13 @@ class ApiService {
     return '$b/api';
   }
 
-  static Future<List<dynamic>> getTasks(String token) async {
+  /// Pass today's [date] (see dateKey) to also create that day's repeating tasks.
+  static Future<List<dynamic>> getTasks(String token, {String? date}) async {
     if (token.isEmpty) {
       throw Exception('Failed to fetch tasks: missing token (not logged in)');
     }
     final res = await http.get(
-      Uri.parse('$_baseUrl/tasks'),
+      Uri.parse('$_baseUrl/tasks${date == null ? '' : '?date=$date'}'),
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
@@ -90,6 +91,44 @@ class ApiService {
       final body = res.body.isNotEmpty ? res.body : '<empty body>';
       throw Exception('Failed to delete task: ${res.statusCode} $body');
     }
+  }
+
+  // ----------------------------------------------------- repeating tasks
+
+  static Map<String, String> _jsonHeaders(String token) => {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      };
+
+  static Map<String, dynamic> _decode(http.Response res, String action) {
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('Failed to $action: ${res.statusCode} ${res.body}');
+    }
+    return (jsonDecode(res.body) as Map).cast<String, dynamic>();
+  }
+
+  static Future<List<dynamic>> getSeries(String token) async {
+    final res = await http.get(Uri.parse('$_baseUrl/series'), headers: _jsonHeaders(token));
+    return _decode(res, 'load repeating tasks')['series'] as List;
+  }
+
+  /// Returns `{series, task}`; `task` is null when the first day isn't a repeat day.
+  static Future<Map<String, dynamic>> createSeries(String token, Map<String, dynamic> data) async {
+    final res = await http.post(Uri.parse('$_baseUrl/series'), headers: _jsonHeaders(token), body: jsonEncode(data));
+    return _decode(res, 'create the repeating task');
+  }
+
+  /// Changes future days, and today's task too when `taskId` is included.
+  static Future<Map<String, dynamic>> updateSeries(String token, String id, Map<String, dynamic> data) async {
+    final res = await http.put(Uri.parse('$_baseUrl/series/$id'), headers: _jsonHeaders(token), body: jsonEncode(data));
+    return _decode(res, 'update the repeating task');
+  }
+
+  /// Stops repeating. Existing days are kept, except [deleteTaskId].
+  static Future<void> deleteSeries(String token, String id, {String? deleteTaskId}) async {
+    final query = deleteTaskId == null ? '' : '?taskId=$deleteTaskId';
+    final res = await http.delete(Uri.parse('$_baseUrl/series/$id$query'), headers: _jsonHeaders(token));
+    _decode(res, 'stop the repeating task');
   }
 
   static Future<List<String>> uploadImages(String token, List<File> images) async {

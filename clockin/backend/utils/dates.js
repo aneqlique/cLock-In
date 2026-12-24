@@ -1,0 +1,17 @@
+// Task days are the user's local calendar day, sent by the app as "YYYY-MM-DD".
+const isDateString = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+};
+
+// 1 = Monday … 7 = Sunday, the same numbering Dart uses.
+const isoWeekday = (dateString) => new Date(`${dateString}T00:00:00Z`).getUTCDay() || 7;
+
+const dateField = (options = {}) => ({
+  type: String,
+  validate: { validator: (v) => v == null || isDateString(v), message: 'Invalid date' },
+  ...options,
+});
+
+module.exports = { isDateString, isoWeekday, dateField };
