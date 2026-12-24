@@ -6,7 +6,7 @@ import { shortCount } from '../count';
 import { findCategory, READY_MADE } from '../categories';
 import { cropRect, dragLimit, UNTOUCHED } from '../crop';
 import { dateKey, formatDuration, formatRange, parseDateKey } from '../dates';
-import { planReminders } from '../reminders';
+import { planReminders, taskAlerts } from '../reminders';
 import { hasEnded, occursOn, repeatLabel, seriesOverlaps } from '../series';
 import { coversMinute, findOverlap, isOnClock, overdueTasks, toClockTask } from '../tasks';
 import type { Series, Task } from '../types';
@@ -192,4 +192,16 @@ test('cropping takes the part of the photo inside the frame, and never leaves th
   expect(cropRect(photo, { ...square, x: -x }).originX).toBe(1000);
   expect(cropRect(photo, { ...square, zoom: 2 })).toEqual({ width: 1500, height: 1500, originX: 1250, originY: 750 });
   expect(cropRect(photo, { ...square, x: 9, y: -9 })).toEqual({ width: 3000, height: 3000, originX: 0, originY: 0 });
+});
+
+test('task alerts are the reminders that went off for tasks still open', () => {
+  const at = (h: number, m = 0) => new Date(2026, 0, 5, h, m);
+  const make = (over: object) => toClockTask({ _id: 'a', taskTitle: 'Run', category: 'self', timeRange: '09:00-10:00', date: '2026-01-05', status: 'pending', alarm: { enabled: true, minutesBefore: 10 }, ...over } as Task)!;
+  const kinds = (now: Date, over = {}) => taskAlerts([make(over)], now).map((a) => a.kind);
+  expect(kinds(at(9, 49))).toEqual([]);
+  expect(kinds(at(9, 50))).toEqual(['ending']);
+  expect(kinds(at(9, 55), { alarm: { enabled: false, minutesBefore: 10 } })).toEqual([]);
+  expect(kinds(at(10))).toEqual(['ended']);
+  expect(kinds(at(10), { status: 'completed' })).toEqual([]);
+  expect(taskAlerts([make({}), make({ _id: 'b', timeRange: '10:00-11:00' })], at(11)).map((a) => a.task.id)).toEqual(['b', 'a']);
 });

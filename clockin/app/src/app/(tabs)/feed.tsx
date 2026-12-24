@@ -5,8 +5,6 @@ import { CircleButton, Segmented } from '@/components/buttons';
 import { EmptyState } from '@/components/feedback';
 import { Panel } from '@/components/Panel';
 import { HeaderPanel } from '@/components/Screen';
-import { BellButton } from '@/features/notifications/BellButton';
-import { useNotifications } from '@/features/notifications/notifications';
 import { useFollowRequests } from '@/features/social/people';
 import { MomentsStrip } from '@/features/moments/MomentsStrip';
 import { useMoments } from '@/features/moments/moments';
@@ -28,7 +26,6 @@ export default function FeedScreen() {
   const posts = useFeed(scope);
   const requests = useFollowRequests();
   const moments = useMoments();
-  const notifications = useNotifications();
   const findPeople = () => router.push('/people');
   return (
     <PostList
@@ -37,7 +34,6 @@ export default function FeedScreen() {
           title="Feed"
           subtitle={SCOPES[scope].subtitle}
           left={<CircleButton icon="person-search" label="Find people" onPress={findPeople} />}
-          right={<BellButton />}
         />
       }
       top={
@@ -54,7 +50,7 @@ export default function FeedScreen() {
         </View>
       }
       query={posts}
-      onRefresh={() => Promise.all([posts.refetch(), requests.refetch(), moments.refetch(), notifications.refetch()])}
+      onRefresh={() => Promise.all([posts.refetch(), requests.refetch(), moments.refetch()])}
       errorTitle="Couldn't load the feed"
       empty={
         scope === 'everyone' ? (
