@@ -1,11 +1,15 @@
 import { preparePhoto } from '@/lib/photos';
-import type { Audience, Comment, FeedScope, Person, PersonDetails, Post, Relation, RepeatRule, Series, Task, TaskInput, TaskUpdate, User } from '@/lib/types';
+import type { Audience, Comment, FeedScope, Person, PersonDetails, Post, Relation, RepeatRule, Series, Song, Task, TaskInput, TaskUpdate, User } from '@/lib/types';
 import { request } from './client';
 
 export { ApiError, errorMessage } from './client';
 
 export type RegisterInput = Pick<User, 'firstName' | 'lastName' | 'email' | 'username'> & { password: string };
 export type UserUpdate = Partial<Omit<User, '_id'>>;
+
+/** null takes the song or place off */
+export type PostExtras = { song: Song | null; place: string | null };
+export type PostUpdate = Partial<{ taskIds: string[]; caption: string; audience: Audience } & PostExtras>;
 
 export const api = {
   register: (input: RegisterInput) => request<User>('POST', '/users', input),
@@ -41,8 +45,8 @@ export const api = {
     request<{ comments: Comment[] }>('POST', `/posts/${postId}/comment`, { comment }),
 
   /** One post with several finished tasks */
-  createPost: (body: { taskIds: string[]; caption: string; audience: Audience }) => request<Post>('POST', '/posts/group', body),
-  updatePost: (id: string, body: { taskIds?: string[]; caption?: string; audience?: Audience }) => request<Post>('PUT', `/posts/${id}`, body),
+  createPost: (body: { taskIds: string[]; caption: string; audience: Audience } & PostExtras) => request<Post>('POST', '/posts/group', body),
+  updatePost: (id: string, body: PostUpdate) => request<Post>('PUT', `/posts/${id}`, body),
   deletePost: (id: string) => request<{ message: string }>('DELETE', `/posts/${id}`),
 
   searchPeople: (q: string) => request<Person[]>('GET', `/people?q=${encodeURIComponent(q)}`),

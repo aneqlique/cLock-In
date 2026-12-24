@@ -105,6 +105,8 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 ### 💬 Feed
 - **One post, several tasks.** Pick finished tasks and they become one post with all their photos, categories and times.
 - **Choose who sees each post:** everyone, friends or only you.
+- **Add a song** from Apple's iTunes search and pick the 5, 10, 15 or 30 seconds to play. It plays while the post is on screen, with a **mute button** the app remembers.
+- **Add a place** by typing it, or pick a suggested name for where you are. Only the name is saved, never coordinates.
 - A social timeline of shared journal entries. Filter it by **Everyone**, **Following** or **Friends**.
 - Photo carousels with a full-screen, pinch-to-zoom viewer.
 - **Double-tap to like**, with an animated heart, and like counts.
@@ -310,8 +312,8 @@ All endpoints are prefixed with `/api`. 🔒 means the request needs an `Authori
 | `POST` | `/posts/:postId/like` 🔒 | Like or unlike a post |
 | `POST` | `/posts/:postId/comment` 🔒 | Add a comment |
 | `GET` | `/posts/:postId/comments` 🔒 | Get a post's comments |
-| `POST` | `/posts/group` 🔒 | Post several finished tasks together (`taskIds`, `caption`, `audience`) |
-| `PUT` / `DELETE` | `/posts/:postId` 🔒 | Change who sees your post (and a group post's caption and tasks), or take it down |
+| `POST` | `/posts/group` 🔒 | Post several finished tasks together (`taskIds`, `caption`, `audience`, `song`, `place`) |
+| `PUT` / `DELETE` | `/posts/:postId` 🔒 | Change who sees your post, its song and its place (and a group post's caption and tasks), or take it down |
 | `GET` | `/people?q=` 🔒 | Search people by name or username (2+ letters) |
 | `GET` | `/people/:id` 🔒 | A person's profile, numbers and how you relate to them |
 | `GET` | `/people/:id/followers`, `/following`, `/friends` 🔒 | Their connections, if you may see them |
@@ -370,9 +372,9 @@ cLock-In/
 - [x] Rebuild in React Native with a new look
 - [x] Friends: follows, requests, feed filters and blocking
 - [x] Photos during a task, posts with several tasks, and choosing who sees each post
+- [x] Songs and places on posts
 
 ### Next
-- [ ] **Songs and location** on posts
 - [ ] **Share cards** for Instagram stories, and saving to the gallery
 - [ ] **Moments**: quick photos for friends only, with streaks
 - [ ] **Messages** between friends

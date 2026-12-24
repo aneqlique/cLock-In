@@ -70,6 +70,9 @@ export type PostTask = Pick<Post, 'taskTitle' | 'category' | 'categoryLabel' | '
   taskId: string;
 };
 
+/** A song from Apple's iTunes search. `start` and `length` are the part of its 30-second preview to play. */
+export type Song = { title: string; artist: string; artwork: string; preview: string; link: string; start: number; length: number };
+
 export type Post = {
   _id: string;
   userId: { _id: string; username: string; profilePicture: string } | string | null;
@@ -87,6 +90,9 @@ export type Post = {
   timeRange: string;
   description?: string;
   images: string[];
+  song?: Song;
+  /** A name the author chose, not coordinates */
+  place?: string;
   likes: number;
   likedBy: string[];
   comments: Comment[];

@@ -1,3 +1,5 @@
+import { placeNames } from '@/features/social/places';
+import { partStart, toSongs } from '@/features/social/songs';
 import { dateKey, formatDuration, formatRange, parseDateKey } from '../dates';
 import { planReminders } from '../reminders';
 import { hasEnded, occursOn, repeatLabel, seriesOverlaps } from '../series';
@@ -90,4 +92,26 @@ test('reminders cover open tasks and coming repeat days, without doubles', () =>
   expect(open).toHaveLength(6); // today + Tue–Fri + next Monday
   expect(planReminders([today('completed')], [series()], now, 7)).toHaveLength(5);
   expect(planReminders([], [series()], now, 365)).toHaveLength(60);
+});
+
+test('place names leave out street addresses', () => {
+  const area = { district: 'Poblacion', city: 'Makati', country: 'Philippines' };
+  expect(placeNames({ ...area, name: '12 Rizal St', street: 'Rizal St' })).toEqual(['Poblacion, Makati', 'Makati', 'Makati, Philippines']);
+  expect(placeNames({ ...area, name: 'Rizal St', street: 'Rizal St' })[0]).toBe('Poblacion, Makati');
+  expect(placeNames({ ...area, name: 'Ayala Museum', street: 'Makati Ave' })[0]).toBe('Ayala Museum');
+  expect(placeNames({})).toEqual([]);
+});
+
+test('song search keeps only songs with a preview', () => {
+  const song = { trackName: 'A', artistName: 'B', artworkUrl100: 'https://x.mzstatic.com/100x100bb.jpg', previewUrl: 'https://p', trackViewUrl: 'https://l' };
+  expect(toSongs([song, { ...song, previewUrl: undefined }])).toEqual([
+    { title: 'A', artist: 'B', artwork: 'https://x.mzstatic.com/200x200bb.jpg', preview: 'https://p', link: 'https://l', start: 0, length: 30 },
+  ]);
+});
+
+test('a song part stays inside the preview', () => {
+  expect(partStart(-2, 10)).toBe(0);
+  expect(partStart(12.34, 10)).toBe(12.3);
+  expect(partStart(28, 10)).toBe(20);
+  expect(partStart(5, 30)).toBe(0);
 });

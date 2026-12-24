@@ -443,6 +443,53 @@ test('an existing task can start repeating, and bad rules are refused', async ()
   await bo.api('delete', `/series/${body.series._id}`).expect(404);
 });
 
+test('posts can have a song and a place, and songs only link to Apple', async () => {
+  const ana = await signUp('ana');
+  const task = await makeTask(ana);
+  await ana.api('put', `/tasks/${task._id}`, { status: 'completed', setPublic: true }).expect(200);
+  const single = await Post.findOne();
+  const song = {
+    title: 'Golden Hour', artist: 'Someone',
+    artwork: 'https://is1-ssl.mzstatic.com/a.jpg',
+    preview: 'https://audio-ssl.itunes.apple.com/a.m4a',
+    link: 'https://music.apple.com/us/album/1',
+    start: 12.5, length: 10,
+  };
+  const edit = (body) => ana.api('put', `/posts/${single._id}`, body);
+
+  const saved = (await edit({ song: { ...song, extra: 'x' }, place: '  Manila  ' }).expect(200)).body;
+  assert.deepEqual(saved.song, song);
+  assert.equal(saved.place, 'Manila');
+
+  // Editing the task keeps them
+  await ana.api('put', `/tasks/${task._id}`, { taskTitle: 'Read more' }).expect(200);
+  const [feed] = (await ana.api('get', '/posts').expect(200)).body;
+  assert.equal(feed.taskTitle, 'Read more');
+  assert.equal(feed.place, 'Manila');
+  assert.deepEqual(feed.song, song);
+
+  for (const preview of ['https://evil.example/a.m4a', 'https://itunes.apple.com.evil.example/a', 'http://audio-ssl.itunes.apple.com/a', 'nope', undefined]) {
+    await edit({ song: { ...song, preview } }).expect(400);
+  }
+  for (const part of [{ start: 25 }, { start: -1 }, { length: 7 }, { start: 'x' }]) {
+    await edit({ song: { ...song, ...part } }).expect(400);
+  }
+  const { start, length, ...whole } = song;
+  const full = (await edit({ song: whole }).expect(200)).body.song;
+  assert.deepEqual([full.start, full.length], [0, 30]);
+  await edit({ song: 'golden hour' }).expect(400);
+  await edit({ place: { $gt: '' } }).expect(400);
+  await edit({ place: 'x'.repeat(81) }).expect(400);
+
+  const cleared = (await edit({ song: null, place: null }).expect(200)).body;
+  assert.equal(cleared.song, undefined);
+  assert.equal(cleared.place, undefined);
+
+  const group = (await ana.api('post', '/posts/group', { taskIds: [task._id], song, place: 'Cebu' }).expect(201)).body;
+  assert.deepEqual(group.song, song);
+  assert.equal(group.place, 'Cebu');
+});
+
 test('repeated failed logins are slowed down', async () => {
   let last;
   for (let i = 0; i < 25; i++) {

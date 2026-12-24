@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { api, errorMessage } from '@/api';
 import { Button, Icon } from '@/components/buttons';
@@ -19,6 +19,8 @@ import { useCategories, useTasks } from '@/state/data';
 import { useTheme } from '@/theme/ThemeProvider';
 import { palette, radius, space } from '@/theme/tokens';
 import { AudiencePicker } from './audience';
+import { ExtrasPanel, extrasOf } from './extras';
+import { stopSong } from './player';
 
 const MAX_TASKS = 10;
 const PAGE = 20;
@@ -29,12 +31,14 @@ export function ComposeSheet({ visible, post, onClose }: { visible: boolean; pos
 }
 
 function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
+  useEffect(() => stopSong(), []); // a post behind the sheet may be playing
   const queries = useQueryClient();
   const { data } = useTasks();
   const { byKey } = useCategories();
   const [picked, setPicked] = useState<string[]>(() => post?.tasks?.map((t) => t.taskId) ?? []);
   const [caption, setCaption] = useState(post?.description ?? '');
   const [audience, setAudience] = useState<Audience>(post?.audience ?? 'everyone');
+  const [extras, setExtras] = useState(() => extrasOf(post));
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const [busy, setBusy] = useState(false);
@@ -61,8 +65,10 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
     if (busy) return;
     const before = post?.tasks?.map((t) => t.taskId) ?? [];
     const dirty =
-      picked.join() !== before.join() || caption !== (post?.description ?? '') || audience !== (post?.audience ?? 'everyone');
+      picked.join() !== before.join() || caption !== (post?.description ?? '') || audience !== (post?.audience ?? 'everyone') ||
+      JSON.stringify(extras) !== JSON.stringify(extrasOf(post));
     if (dirty && !(await confirm({ title: post ? 'Discard changes?' : 'Discard this post?', message: "It hasn't been saved.", confirmLabel: 'Discard', destructive: true }))) return;
+    stopSong();
     onClose();
   };
 
@@ -72,12 +78,13 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const body = { taskIds: picked, caption: caption.trim(), audience };
+      const body = { taskIds: picked, caption: caption.trim(), audience, ...extras };
       if (post) await api.updatePost(post._id, body);
       else await api.createPost(body);
       queries.invalidateQueries({ queryKey: ['posts'] });
       queries.invalidateQueries({ queryKey: ['people', 'one'] });
       toast(post ? 'Post updated' : 'Posted');
+      stopSong();
       onClose();
     } catch (e) {
       setError(errorMessage(e));
@@ -101,6 +108,7 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
           <AudiencePicker value={audience} choices={['everyone', 'friends']} onChange={setAudience} />
         </View>
       </Panel>
+      <ExtrasPanel value={extras} onChange={setExtras} />
       <Panel style={{ gap: space.md }}>
         <View>
           <Text variant="title" accessibilityRole="header">Tasks</Text>

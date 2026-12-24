@@ -77,6 +77,19 @@ const pickedTasks = async (taskIds, userId) => {
   return ids.map((id) => tasks.find((t) => String(t._id) === id));
 };
 
+// The song and place can go on any post. null takes them off.
+const setExtras = (post, body) => {
+  const { song, place } = pick(body, ['song', 'place']);
+  if (song !== undefined) {
+    if (song !== null && (typeof song !== 'object' || Array.isArray(song))) throw new HttpError(400, 'Pick a song from the search');
+    post.song = song === null ? undefined : pick(song, ['title', 'artist', 'artwork', 'preview', 'link', 'start', 'length']);
+  }
+  if (place !== undefined) {
+    if (place !== null && typeof place !== 'string') throw new HttpError(400, 'Invalid place');
+    post.place = place?.trim() || undefined;
+  }
+};
+
 // One post with several finished tasks
 const createGroupPost = async (req, res) => {
   const { taskIds, caption = '', audience } = req.body || {};
@@ -84,6 +97,7 @@ const createGroupPost = async (req, res) => {
   const user = await User.findById(req.user.id);
   if (!user) throw new HttpError(404, 'User not found');
   const post = new Post({ userId: user._id, description: checkCaption(caption), audience });
+  setExtras(post, req.body);
   res.status(201).json(await saveGroupPost(post, tasks, user));
 };
 
@@ -93,11 +107,12 @@ const ownPost = async (req) => {
   return post;
 };
 
-// Changes who sees a post and, for posts of several tasks, the caption and tasks.
+// Changes who sees a post, its song and place and, for posts of several tasks, the caption and tasks.
 const updatePost = async (req, res) => {
   const post = await ownPost(req);
   const updates = pick(req.body, ['audience', 'caption', 'taskIds']);
   if ('audience' in updates) post.audience = updates.audience;
+  setExtras(post, req.body);
 
   if (!post.tasks.length) {
     if ('caption' in updates || 'taskIds' in updates) throw new HttpError(400, 'Edit this entry in your Journal instead');

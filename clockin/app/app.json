@@ -10,7 +10,8 @@
     "ios": {
       "bundleIdentifier": "com.aneqlique.clockin",
       "supportsTablet": false,
-      "config": { "usesNonExemptEncryption": false }
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": { "NSLocalNetworkUsageDescription": "Connect to the cLock-In server on your network." }
     },
     "android": {
       "package": "com.aneqlique.clockin",
@@ -25,7 +26,20 @@
       ["expo-notifications", { "enableRemoteNotifications": false }],
       ["expo-image-picker", {
         "photosPermission": "Add photos to your journal entries and profile.",
-        "cameraPermission": "Take photos for your tasks and journal entries."
+        "cameraPermission": "Take photos for your tasks and journal entries.",
+        "microphonePermission": false
+      }],
+      ["expo-audio", {
+        "microphonePermission": false,
+        "recordAudioAndroid": false,
+        "enableBackgroundPlayback": false
+      }],
+      ["expo-location", {
+        "locationWhenInUsePermission": "Suggest a place name for your post.",
+        "locationAlwaysAndWhenInUsePermission": false,
+        "locationAlwaysPermission": false,
+        "locationFullAccuracyPermission": false,
+        "motionUsagePermission": false
       }],
       "@react-native-community/datetimepicker"
     ],

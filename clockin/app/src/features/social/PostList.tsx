@@ -13,6 +13,7 @@ import { CommentsSheet } from './CommentsSheet';
 import { PostCard } from './PostCard';
 import { PostMenu } from './PostMenu';
 import { useToggleLike } from './posts';
+import { useAutoplay } from './useAutoplay';
 
 type Props = {
   header: ReactNode;
@@ -37,6 +38,8 @@ export function PostList({ header, top, query, onRefresh, empty, errorTitle, tab
   const [menuFor, setMenuFor] = useState<Post | null>(null);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const [viewer, setViewer] = useState<{ images: string[]; index: number | null }>({ images: [], index: null });
+
+  const autoplay = useAutoplay();
 
   const refresh = async () => {
     setRefreshing(true);
@@ -65,6 +68,7 @@ export function PostList({ header, top, query, onRefresh, empty, errorTitle, tab
       {header}
       <FlatList
         data={instead ? [] : (query.data ?? [])}
+        {...autoplay}
         keyExtractor={(p) => p._id}
         renderItem={({ item }) => <PostCard post={item} onLike={like} onComments={openComments} onPhoto={openPhoto} onMore={setMenuFor} />}
         ListHeaderComponent={top}

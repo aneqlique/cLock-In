@@ -7,6 +7,7 @@ import type { Audience, Post } from '@/lib/types';
 import { useRefreshTasks } from '@/state/data';
 import { useAudiences } from './audience';
 import { ComposeSheet } from './ComposeSheet';
+import { ExtrasSheet } from './extras';
 import { usePatchPost } from './posts';
 
 /** What you can do with your own post. Null `post` means closed. */
@@ -16,6 +17,7 @@ export function PostMenu({ post, onClose }: { post: Post | null; onClose: () => 
   const refresh = useRefreshTasks();
   const audiences = useAudiences();
   const [editing, setEditing] = useState<Post | null>(null);
+  const [extrasFor, setExtrasFor] = useState<Post | null>(null);
   // Keeps the content while the sheet slides away
   const [last, setLast] = useState(post);
   if (post && post !== last) setLast(post);
@@ -74,12 +76,16 @@ export function PostMenu({ post, onClose }: { post: Post | null; onClose: () => 
                 }}
               />
             ))}
-            {!!last.tasks?.length && <SheetOption icon="edit" label="Edit post" hint="Caption and tasks" onPress={then(() => setEditing(last))} />}
+            {!!last.tasks?.length && <SheetOption icon="edit" label="Edit post" hint="Caption, tasks, song and place" onPress={then(() => setEditing(last))} />}
+            {!last.tasks?.length && (
+              <SheetOption icon="music-note" label="Song and place" hint={last.song || last.place ? 'Change or remove them' : 'Add them to this post'} onPress={then(() => setExtrasFor(last))} />
+            )}
             <SheetOption icon="delete-outline" label="Take down" hint="Your entries stay in the Journal" danger onPress={then(() => takeDown(last))} />
           </>
         )}
       </Sheet>
       <ComposeSheet key={editing?._id} visible={!!editing} post={editing ?? undefined} onClose={() => setEditing(null)} />
+      <ExtrasSheet post={extrasFor} onClose={() => setExtrasFor(null)} />
     </>
   );
 }

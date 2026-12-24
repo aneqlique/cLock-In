@@ -19,6 +19,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { palette, radius, space } from '@/theme/tokens';
 import { useAudiences } from './audience';
 import { authorIdOf } from './posts';
+import { PostSong } from './SongPill';
 
 const NOTE_LINES = 3;
 const PHOTO_INSET = space.sm;
@@ -78,7 +79,7 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
         <Tap
           scaleTo={0.98}
           disabled={!authorId}
-          accessibilityLabel={`${username}, ${timeAgo(post.createdAt)}${forFriends ? ', friends only' : ''}`}
+          accessibilityLabel={`${username}, ${timeAgo(post.createdAt)}${forFriends ? ', friends only' : ''}${post.place ? `, at ${post.place}` : ''}`}
           accessibilityHint="Opens the profile"
           onPress={openAuthor}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}
@@ -92,6 +93,12 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
                 {[timeAgo(post.createdAt), grouped ? `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}` : formatRange(post.timeRange, use24h)].filter(Boolean).join(' · ')}
               </Text>
             </View>
+            {!!post.place && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Icon name="place" size={13} color={c.textMuted} />
+                <Text variant="small" muted numberOfLines={1} style={{ flexShrink: 1 }}>{post.place}</Text>
+              </View>
+            )}
           </View>
         </Tap>
         {!grouped && !!post.category && (
@@ -127,7 +134,13 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
 
       {grouped && <TaskList tasks={tasks} mine={authorId === me} photo={images.length > 0 ? photo : null} />}
 
-      <View style={{ flexDirection: 'row', gap: space.sm, padding: space.lg, paddingTop: images.length && !grouped ? space.xs : space.lg }}>
+      {post.song && (
+        <View style={{ paddingHorizontal: PHOTO_INSET, paddingTop: images.length && !grouped ? 0 : space.md }}>
+          <PostSong song={post.song} id={post._id} />
+        </View>
+      )}
+
+      <View style={{ flexDirection: 'row', gap: space.sm, padding: space.lg, paddingTop: images.length && !grouped && !post.song ? space.xs : space.lg }}>
         <Action
           icon={liked ? 'favorite' : 'favorite-border'}
           color={liked ? c.danger : undefined}
