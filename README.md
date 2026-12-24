@@ -29,7 +29,7 @@ When you finish a task, it becomes a **journal entry** you can enrich with photo
 
 cLock-In is a **React Native (Expo)** app written in TypeScript, backed by a **Node.js / Express** REST API, **MongoDB Atlas** for data and **Cloudinary** for image storage.
 
-> The app was first built in Flutter and later rebuilt in React Native with a new look. The original is still in `clockin/mobile` for reference; new work happens in `clockin/app`.
+> The app was first built in Flutter and later rebuilt in React Native with a new look. The app is in `clockin/app` and its server in `clockin/backend`. The original is still in the git history.
 
 ---
 
@@ -72,7 +72,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - Overnight tasks are supported ("ends tomorrow").
 
 ### Custom categories
-- Comes with **School, Work, Self and House**. Add your own, up to 12 in total.
+- Comes with **School, Work, Self and House**, and 12 more to pick from, such as Gym, Reading and Travel. Or make your own, up to 12 in total.
 - Pick from **3 colors** (brown, dark green and olive) and **16 icons**. Rename, recolor and reorder categories at any time.
 - Renaming or recoloring updates every task instantly, without editing the tasks.
 - Deleting a category asks where to move its tasks, so nothing is ever lost.
@@ -82,6 +82,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Swipeable week view** with dots on days that have entries, plus a **month view** where each day shows its latest photo or category. Tap a day to see its entries.
 - **Search across all entries** by title, category, notes, time or date.
 - Add up to **10 photos per entry** (stored on Cloudinary), edit details, or delete. Photos are shrunk and stripped of location data before they are uploaded.
+- **Crop** photos when you add them, or later: original, 1:1, 4:5, 3:4, 4:3 or 16:9, with pinch and drag.
 - Give an entry a **song** and a **place**. They come along when you share it.
 - **Share** any entry with everyone or just friends, or keep it to yourself.
 
@@ -91,8 +92,9 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Add a song** from Apple's iTunes search and pick the 5, 10, 15 or 30 seconds to play. It plays while the post is on screen, with a **mute button** the app remembers.
 - **Add a place** by typing it, or pick a suggested name for where you are. Only the name is saved, never coordinates.
 - A social timeline of shared journal entries. Filter it by **Everyone**, **Following** or **Friends**.
-- Photo carousels with a full-screen, pinch-to-zoom viewer.
+- Photos sit **side by side, each in its own shape**: slide to see the rest, or tap for a full-screen, pinch-to-zoom viewer.
 - **Double-tap to like**, with an animated heart, and like counts.
+- **Tap a tab again** to go back to the top of the page and refresh it.
 - **Comments**, in a sheet that opens over the feed.
 
 ### Moments
@@ -101,8 +103,14 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - Swipe left or right through a friend's moments, then on to the next friend's.
 - **Streaks** count the days in a row on which you and a friend both shared one.
 
+### Your character
+- A small 3D plushie with the cLock-In face, **dressed for what you're doing right now**. Open it with the button at the top left of the Clock. It breathes, waves when you tap it, and hops when you finish something.
+- **Girl or boy.** Pick one when you set up your account, and switch any time in Settings.
+- **18 outfits each.** Every ready-made category has its own, from School and Work to Travel and Gaming. Categories you make yourself share the Free time look, and there are pajamas for the night and a party hat for when the whole day is done.
+- **Friends** see your character on your profile and next to your photo in the Moments row. They see the kind of task ("Working"), **never its name**, and you can turn this off in Settings.
+
 ### Home screen widgets
-- Three separate widgets for **iPhone and Android**: a **sticky-note to-do list**, the **cute clock** with your day on it, and the **latest moment** from a friend.
+- Four separate widgets for **iPhone and Android**: a **sticky-note to-do list**, the **cute clock** with your day on it, the **latest moment** from a friend, and **your character**.
 - They update when you use the app, and now and then in the background. On iPhone, the clock's hand also moves by itself.
 - Logging out clears them.
 
@@ -113,11 +121,13 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - Remove a follower, or **block** someone to hide you from each other everywhere.
 
 ### Notifications
-- A **Notifications page**, opened from the bell on the Feed: follow requests, new followers, likes, comments and friends' moments. Tap one to open what it's about.
-- A red dot shows when something new is waiting.
+- A **Notifications tab** in the bottom bar, with **All**, **Tasks** and **People** filters.
+- **Your tasks** come first: the ones ending soon (if you set a reminder) and the ones whose time is up. Mark them done right there, or tap one to open the Clock.
+- **People:** follow requests, new followers, likes, comments and friends' moments. Tap one to open what it's about.
+- A red dot on the tab shows when something new is waiting.
 
 ### Profile & settings
-- **A short setup for new accounts:** photo and bio, categories, clock style and reminders. It can be skipped.
+- **A short setup for new accounts:** photo and bio, a girl or boy character, categories, clock style and reminders. It can be skipped.
 - Your profile shows your photo, name, bio, and quick stats, with a **Shared** tab and an **Only mine** tab for entries nobody else can see.
 - A separate **Settings** page, opened from the gear icon.
 - **Public or private account.** Only followers you approve can see a private account's posts.
@@ -277,6 +287,8 @@ cd clockin/app && npm test && npm run typecheck    # date, repeat and reminder r
 - [x] Separate widgets for iPhone and Android
 - [x] Month view in the Journal, and check-ins for tasks whose time is over
 - [x] Notifications page, setup for new accounts and swipeable moments
+- [x] A 3D character that dresses for the current task
+- [x] Notifications tab with task alerts
 
 ### Next
 - [ ] **Share cards** for Instagram stories, and saving to the gallery
