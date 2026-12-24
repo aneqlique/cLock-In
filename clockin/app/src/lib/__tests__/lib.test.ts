@@ -1,6 +1,6 @@
 import { placeNames } from '@/features/social/places';
 import { partStart, toSongs } from '@/features/social/songs';
-import { clockTimeline, latestMoment, todoTimeline } from '@/widgets/data';
+import { characterTimeline, clockTimeline, latestMoment, todoTimeline } from '@/widgets/data';
 import { lookOf, outfitFor } from '../character';
 import { shortCount } from '../count';
 import { findCategory, READY_MADE } from '../categories';
@@ -168,6 +168,13 @@ test('the character dresses for the category, and the ones you make share the fr
   expect(lookOf(idle).outfit).toBe('free');
   expect(lookOf({ ...idle, allDone: true }).outfit).toBe('party');
   expect(lookOf({ ...idle, night: true, allDone: true }).outfit).toBe('night');
+});
+
+test('the character widget changes with tasks, at night and in the morning', () => {
+  const now = new Date(2026, 9, 27, 8, 0);
+  const task = toClockTask({ _id: 'a', taskTitle: 'Class', category: 'school', timeRange: '09:00-10:00', date: '2026-10-27', status: 'pending' } as Task)!;
+  const looks = characterTimeline([task], now, (key) => findCategory(READY_MADE, key));
+  expect(looks.map((e) => [e.date.getHours(), e.props.outfit])).toEqual([[8, 'free'], [9, 'school'], [10, 'free'], [21, 'night'], [6, 'free']]);
 });
 
 test('counts next to an icon stay short', () => {

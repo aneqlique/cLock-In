@@ -4,11 +4,12 @@ import * as SecureStore from 'expo-secure-store';
 import * as TaskManager from 'expo-task-manager';
 import { api } from '@/api';
 import { setToken } from '@/api/client';
+import { DEFAULT_CATEGORIES, findCategory } from '@/lib/categories';
 import { dateKey } from '@/lib/dates';
 import { toClockTask, type ClockTask } from '@/lib/tasks';
 import type { User } from '@/lib/types';
 import { TOKEN_KEY, USER_KEY } from '@/state/storage';
-import { updateMoment, updateTodo } from './update';
+import { updateCharacter, updateMoment, updateTodo } from './update';
 
 const NAME = 'refresh-widgets';
 
@@ -24,7 +25,10 @@ TaskManager.defineTask(NAME, async () => {
     // Logged out while loading
     if ((await SecureStore.getItemAsync(TOKEN_KEY)) !== token) return BackgroundTask.BackgroundTaskResult.Success;
     const use24h = user.timeFormat === '24h';
-    updateTodo(tasks.map(toClockTask).filter((t): t is ClockTask => t !== null), use24h);
+    const clockTasks = tasks.map(toClockTask).filter((t): t is ClockTask => t !== null);
+    const categories = user.categories?.length ? user.categories : DEFAULT_CATEGORIES;
+    updateTodo(clockTasks, use24h);
+    await updateCharacter(clockTasks, (key) => findCategory(categories, key), user.character);
     await updateMoment(people, user._id, use24h);
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {

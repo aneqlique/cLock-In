@@ -1,13 +1,17 @@
 import { Directory, File } from 'expo-file-system';
+import { Image } from 'expo-image';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { widgetsDirectory } from 'expo-widgets';
 import { Platform } from 'react-native';
+import { PICTURES } from '@/features/character/pictures';
+import type { Outfit } from '@/lib/character';
 import { formatClock, formatDay } from '@/lib/dates';
 import { thumbnail } from '@/lib/images';
 import type { ClockTask } from '@/lib/tasks';
-import type { MomentPerson } from '@/lib/types';
+import type { Category, CharacterKind, MomentPerson } from '@/lib/types';
+import CharacterWidget from './CharacterWidget';
 import ClockWidget from './ClockWidget';
-import { clockTimeline, latestMoment, NO_CLOCK, NO_MOMENT, NO_TODO, todoTimeline, type ClockFaces, type Entry } from './data';
+import { characterTimeline, clockTimeline, latestMoment, NO_CHARACTER, NO_CLOCK, NO_MOMENT, NO_TODO, todoTimeline, type ClockFaces, type Entry } from './data';
 import MomentWidget from './MomentWidget';
 import TodoWidget from './TodoWidget';
 
@@ -44,6 +48,34 @@ export function updateClock(today: ClockFaces, empty: ClockFaces) {
   });
   show(ClockWidget, clockTimeline(saveAll('today', today), saveAll('empty', empty), new Date()));
   keepOnly('face-', names);
+}
+
+const LOOKS = 'look-2-'; // go up a number when the pictures change
+const LOOK_WIDTH = 420;
+
+async function lookFile(kind: CharacterKind, outfit: Outfit) {
+  const file = new File(widgetsDirectory, `${LOOKS}${kind}-${outfit}.png`);
+  if (!file.exists) {
+    const picture = await Image.loadAsync(PICTURES[kind][outfit].still);
+    const image = await ImageManipulator.manipulate(picture).resize({ width: LOOK_WIDTH }).renderAsync();
+    const small = new File((await image.saveAsync({ format: SaveFormat.PNG })).uri);
+    if (!file.exists) await small.copy(file);
+    small.delete();
+  }
+  return file;
+}
+
+let characterTurn = 0;
+
+export async function updateCharacter(tasks: ClockTask[], byKey: (key: string) => Category, kind: CharacterKind = 'boy') {
+  const mine = ++characterTurn;
+  const entries = characterTimeline(tasks, new Date(), byKey, kind);
+  const outfits = [...new Set((Platform.OS === 'ios' ? entries : entries.slice(0, 1)).map((e) => e.props.outfit))];
+  const files = new Map<Outfit, File>();
+  for (const outfit of outfits) files.set(outfit, await lookFile(kind, outfit));
+  if (mine !== characterTurn) return; // signed out or replaced while loading
+  show(CharacterWidget, entries.map(({ date, props }) => ({ date, props: { image: files.get(props.outfit)?.uri ?? '', label: props.label } })));
+  keepOnly('look-', [...files.values()].map((f) => f.name));
 }
 
 let shownMoment: string | null = null;
@@ -83,11 +115,13 @@ export async function updateMoment(people: MomentPerson[], me: string, use24h: b
 /** Nothing personal stays on the home screen after logging out. */
 export function clearWidgets() {
   turn += 1;
+  characterTurn += 1;
   shownMoment = null;
   try {
     TodoWidget.updateSnapshot(NO_TODO);
     ClockWidget.updateSnapshot(NO_CLOCK);
     MomentWidget.updateSnapshot(NO_MOMENT);
+    CharacterWidget.updateSnapshot(NO_CHARACTER);
     keepOnly('', []);
   } catch (e) {
     if (__DEV__) console.warn('Clearing widgets failed', e);

@@ -60,6 +60,11 @@
             "name": "MomentWidget", "displayName": "Moments", "description": "The latest moment from a friend.",
             "ios": { "supportedFamilies": ["systemSmall", "systemLarge"], "contentMarginsDisabled": true, "initialLayout": "./src/widgets/MomentWidget.tsx" },
             "android": { "targetCellWidth": 2, "targetCellHeight": 2, "minWidth": 110, "initialLayout": "./src/widgets/MomentWidget.android.tsx" }
+          },
+          {
+            "name": "CharacterWidget", "displayName": "Your character", "description": "Dressed for what you're doing right now.",
+            "ios": { "supportedFamilies": ["systemSmall", "systemLarge"], "contentMarginsDisabled": true, "initialLayout": "./src/widgets/CharacterWidget.tsx" },
+            "android": { "targetCellWidth": 2, "targetCellHeight": 2, "minWidth": 110, "initialLayout": "./src/widgets/CharacterWidget.android.tsx" }
           }
         ]
       }]
