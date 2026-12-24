@@ -10,7 +10,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Flutter-Dart%203.8+-02569B?logo=flutter&logoColor=white" alt="Flutter" />
+  <img src="https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=black" alt="React Native" />
+  <img src="https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white" alt="Expo" />
+  <img src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Node.js-Express%205-339933?logo=node.js&logoColor=white" alt="Node.js + Express" />
   <img src="https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white" alt="MongoDB Atlas" />
   <img src="https://img.shields.io/badge/Cloudinary-Images-3448C5?logo=cloudinary&logoColor=white" alt="Cloudinary" />
@@ -42,9 +44,11 @@
 
 **cLock-In** turns your daily routine into an interactive, visual schedule. Inspired by the "unemployed clock" from the K-drama *Love Next Door*, it places every task for the day on a single 24-hour dial, so you can see at a glance how your time is spent and what's happening right now.
 
-When you finish a task, it becomes a **journal entry** you can enrich with photos and notes. If you're proud of it, share it to the **Feed**, where friends can like and comment.
+When you finish a task, it becomes a **journal entry** you can enrich with photos and notes. If you're proud of it, share it to the **Feed**, where others can like and comment.
 
-cLock-In is a cross-platform **Flutter** app backed by a **Node.js / Express** REST API, **MongoDB Atlas** for data and **Cloudinary** for image storage.
+cLock-In is a **React Native (Expo)** app written in TypeScript, backed by a **Node.js / Express** REST API, **MongoDB Atlas** for data and **Cloudinary** for image storage.
+
+> The app was first built in Flutter and later rebuilt in React Native with a new look. The original is still in `clockin/mobile` for reference; new work happens in `clockin/app`.
 
 ---
 
@@ -67,25 +71,26 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 ## Features
 
 ### 🕒 The 24-hour Clock
-- **Visual day planner.** Every task is drawn as a colored arc on a 24-hour dial, labeled along the curve.
-- **Live "now" hand.** Shows the current time and the active task with the time remaining. Tap **Mark done** right from the dial.
+- **Visual day planner.** Every task is a colored arc on a 24-hour dial, marked with its title or category icon.
+- **A clock with a face.** The cLock-In creature lives in the middle of the dial, and the hands on its nose show the real time. It's sand by day, blue in the evening and dark at night, and turns green when everything is done. Prefer it plain? Switch to the **classic** dial.
+- **"Right now" card.** Shows the current task, the time left and a **Mark done** button, or your free time and what's next.
 - **Tap an arc to edit it.** The dial and the task list stay in sync.
 - **Daily progress.** A greeting, today's date, and a "3 of 5 done" progress bar.
 - **Smart task list.**
   - Swipe right to complete, swipe left to delete.
   - The task happening now is highlighted.
   - Hide finished tasks to clear the dial.
-- **Auto-reset at midnight.** Tasks belong to the day they were created and leave the clock automatically at midnight. Overnight tasks stay until they end.
+- **Auto-reset at midnight.** Tasks belong to their own day and leave the clock automatically at midnight. Overnight tasks stay until they end.
 - **Repeating tasks.** Repeat every day, on weekdays or on any days you pick, with an optional end date. Each day keeps its own status, photos and journal entry. Edit or delete just one day, or this and future days.
-- **Overlap protection.** You can't double-book a time slot that already has an active task.
+- **Overlap protection.** New tasks can't double-book a time slot, and repeating tasks can't clash with each other.
 
 ### ✍️ Tasks
-- Title, category, start/end time (tap-to-pick time pickers), notes and an optional **reminder** (5, 10, 30 or 60 minutes before the task ends).
+- Title, category, start/end time (tap-to-pick time pickers), notes and an optional **reminder**: a notification on your phone 5, 10, 30 or 60 minutes before the task ends.
 - Changing the start time automatically shifts the end time to keep the task's duration.
 - Overnight tasks are supported ("ends tomorrow").
 
 ### 🏷️ Custom categories
-- Comes with **School, Work, Self and House**. You can add up to 12 categories of your own.
+- Comes with **School, Work, Self and House**. Add your own, up to 12 in total.
 - Pick from **8 muted color tints** and **16 icons**. Rename, recolor and reorder categories at any time.
 - Renaming or recoloring updates every task instantly, without editing the tasks.
 - Deleting a category asks where to move its tasks, so nothing is ever lost.
@@ -94,14 +99,14 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - Every completed task becomes a **journal entry**, grouped by the day you finished it.
 - **Swipeable week view** with dots on days that have entries, plus a calendar picker for any date.
 - **Search across all entries** by title, category, notes, time or date.
-- Add up to **10 photos per entry** (stored on Cloudinary), edit details, or delete.
+- Add up to **10 photos per entry** (stored on Cloudinary), edit details, or delete. Photos are shrunk and stripped of location data before they are uploaded.
 - **One-tap "Share to feed"** from any entry.
 
 ### 💬 Feed
-- A social timeline of everyone's shared journal entries.
+- A social timeline of journal entries shared from public accounts.
 - Photo carousels with a full-screen, pinch-to-zoom viewer.
 - **Double-tap to like**, with an animated heart, and like counts.
-- **Comments**, shown in a threaded-style sheet.
+- **Comments**, in a sheet that opens over the feed.
 
 ### 👤 Profile & settings
 - Your profile shows your photo, name, bio, quick stats and everything you've shared.
@@ -109,12 +114,13 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Public or private account.** A private account hides its posts from everyone else.
 - **Light, Dark or System theme**, applied instantly and synced to your account.
 - **12-hour or 24-hour time**, applied everywhere: dial, cards, journal, feed and time pickers.
+- **Cute or classic clock**, saved on your phone.
 - Notification preferences and ringtone.
-- Stays signed in between launches; your session is checked securely at startup.
+- Stays signed in between launches, with the session kept in the phone's secure storage.
 
 ### 🎨 Design
-- A modern Material 3 interface built on a calm **cream / black / grey** palette with muted category tints.
-- Floating pill navigation, skeleton loading states and friendly empty states.
+- Big rounded panels, circle buttons and soft paper grain, on a calm **cream / black / grey** palette with muted category tints.
+- Springy buttons, light haptics, skeleton loading states and friendly empty states.
 - Uses the **Fustat** typeface throughout.
 - Built with accessibility in mind: readable contrast in both themes, large tap targets and screen-reader labels.
 
@@ -136,19 +142,21 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 ## Tech stack
 
 <details open>
-<summary><b>Mobile app (Flutter)</b></summary>
+<summary><b>Mobile app (React Native)</b></summary>
 
 | Area | Package |
 |---|---|
-| UI framework | Flutter (Dart SDK `^3.8.1`), Material 3 |
-| State management | `provider` |
-| Networking | `http`, `http_parser`, `mime` |
-| Local storage | `shared_preferences` |
-| Configuration | `flutter_dotenv` |
-| Images | `image_picker` (uploads go through the API to Cloudinary) |
-| Typography | `google_fonts` (Fustat) |
-| Formatting | `intl` |
-| App icons | `flutter_launcher_icons` |
+| Framework | React Native 0.88, React 19, Expo SDK 58 |
+| Language | TypeScript (strict) |
+| Navigation | `expo-router` (file-based routes) |
+| Server data | `@tanstack/react-query` (caching, optimistic updates) |
+| Animation & gestures | `react-native-reanimated`, `react-native-gesture-handler`, `expo-haptics` |
+| Drawing | `react-native-svg` (the dial and the creature) |
+| Reminders | `expo-notifications` (scheduled on the device) |
+| Photos | `expo-image`, `expo-image-picker`, `expo-image-manipulator` |
+| Storage | `expo-secure-store` (session), `@react-native-async-storage/async-storage` (preferences) |
+| Typography & icons | Fustat (`@expo-google-fonts/fustat`), Material Icons |
+| Tests | `jest-expo` |
 
 </details>
 
@@ -162,7 +170,9 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 | Auth | `jsonwebtoken` (JWT, 7-day expiry), `bcryptjs` password hashing |
 | File uploads | `multer` (memory storage, 5 MB / image, max 10) |
 | Image hosting | Cloudinary |
+| Rate limiting | `express-rate-limit` |
 | Config | `dotenv` |
+| Tests | `node:test`, `supertest`, `mongodb-memory-server` |
 | Dev tooling | `nodemon` |
 
 </details>
@@ -172,14 +182,15 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 ## Architecture
 
 ```
-┌──────────────────────────────┐        HTTPS / JSON         ┌──────────────────────────────┐
-│        Flutter app           │  ── Bearer JWT ──────────▶  │      Express REST API        │
+┌──────────────────────────────┐            JSON             ┌──────────────────────────────┐
+│    React Native app (Expo)   │  ── Bearer JWT ──────────▶  │      Express REST API        │
 │                              │                             │                              │
-│  Clock · Journal · Feed ·    │  ◀──────────────────────    │  /api/users  /api/tasks      │
-│  Profile                     │                             │  /api/posts  /api/upload     │
-│  Provider state (theme,      │                             │                              │
-│  time format, categories)    │                             │  Mongoose models:            │
-└──────────────────────────────┘                             │  User · Task · Post          │
+│  Clock · Journal · Feed ·    │  ◀──────────────────────    │  /api/users   /api/tasks     │
+│  Profile · Settings          │                             │  /api/series  /api/posts     │
+│                              │                             │  /api/upload                 │
+│  React Query cache           │                             │                              │
+│  Reminders on the device     │                             │  Mongoose models:            │
+└──────────────────────────────┘                             │  User · Task · Series · Post │
                                                              └───────┬──────────────┬───────┘
                                                                      │              │
                                                             ┌────────▼─────┐  ┌─────▼────────┐
@@ -189,8 +200,9 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 ```
 
 - **Data model:**
-  - **User:** profile, theme, time format, notification settings and custom categories.
-  - **Task:** title, category key, time range, status, photos, public flag and reminder.
+  - **User:** profile, privacy, theme, time format, notification settings and custom categories.
+  - **Task:** title, day, category key, time range, status, photos, public flag and reminder.
+  - **Series:** the rule behind a repeating task: its days, start and end dates, and skipped days.
   - **Post:** a public copy of a shared task, plus likes and comments.
 - **Sharing:** setting a task as public creates or updates its Post, including a snapshot of the category's name, color and icon so every viewer sees it correctly.
 
@@ -199,9 +211,8 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 ## Getting started
 
 ### Prerequisites
-- **Flutter SDK.** The project targets Dart `^3.8.1`; tested with Flutter 3.47.
-- **Android Studio** (Android SDK and an emulator) and/or **Xcode** for iOS.
-- **Node.js 20+** (LTS recommended) and npm.
+- **Node.js** 22.13+, 24.3+ or 26+, and npm.
+- **Xcode** for iOS, and/or **Android Studio** (Android SDK and an emulator) for Android.
 - A **MongoDB Atlas** cluster (the free tier is fine).
 - A **Cloudinary** account (the free tier is fine).
 
@@ -223,11 +234,18 @@ You should see `Server running on port 8000` and `MongoDB connected (Atlas)`.
 > **macOS tip:** port 5000 is taken by the AirPlay Receiver. Use `PORT=8000`.
 
 ### 3. Run the mobile app
+In a second terminal:
 ```bash
-cd clockin/mobile
-cp .env.example .env      # set HOST (see Configuration)
-flutter pub get
-flutter run
+cd clockin/app
+npm install
+npx expo run:ios          # or: npx expo run:android
+```
+The first run builds the native app, which takes a few minutes. After that, `npx expo start` is enough unless you add a native package. The app has mostly been tested on iPhone so far.
+
+### 4. Run the tests
+```bash
+cd clockin/backend && npm test                     # API tests, on a temporary in-memory database
+cd clockin/app && npm test && npm run typecheck    # date, repeat and reminder rules, and types
 ```
 
 ---
@@ -243,22 +261,17 @@ flutter run
 | `CLOUDINARY_API_KEY` | Cloudinary API key | `123456789012345` |
 | `CLOUDINARY_API_SECRET` | Cloudinary API secret | — |
 | `PORT` | Port for the API | `8000` |
+| `DNS_SERVERS` | Optional; set it if connecting to Atlas fails with a `querySrv` error | `8.8.8.8,1.1.1.1` |
 | `NODE_ENV` | Optional; `development` adds error details to upload errors | `development` |
 
-### Mobile: `clockin/mobile/.env`
+### Mobile: `clockin/app/.env` (optional)
 | Variable | Description |
 |---|---|
-| `HOST` | Address of the API server, **without** `/api` and with no trailing slash |
+| `EXPO_PUBLIC_API_URL` | Address of the API server, **without** `/api` |
 
-Which `HOST` to use depends on where the app runs:
+You usually don't need this file. In development, the app looks for the API on port 8000 of the computer running Expo. Set the variable if your API runs somewhere else, for example `http://10.0.2.2:8000` if an Android emulator can't find it.
 
-| Running on | `HOST` |
-|---|---|
-| Android emulator | `http://10.0.2.2:8000` |
-| iOS simulator | `http://localhost:8000` |
-| Physical device (same Wi-Fi) | `http://<your-computer-LAN-IP>:8000` |
-
-> `.env` is bundled into the app, so **never put secrets in the mobile `.env`**. Both `.env` files are gitignored; only the `.env.example` templates are committed.
+> `EXPO_PUBLIC_` values are bundled into the app, so **never put secrets in the mobile `.env`**. Both `.env` files are gitignored; only the `.env.example` templates are committed.
 
 ---
 
@@ -298,42 +311,57 @@ cLock-In/
 ├── ClockIn.png
 ├── README.md
 └── clockin/
+    ├── app/                      # React Native app (Expo)
+    │   ├── src/
+    │   │   ├── app/              # screens (expo-router): tabs, settings, categories, login, register
+    │   │   ├── features/         # clock, journal, social, settings
+    │   │   ├── components/       # panels, buttons, sheets, fields, photos, the creature
+    │   │   ├── api/              # typed API client
+    │   │   ├── lib/              # dates, tasks, repeats, reminders, photos + tests
+    │   │   ├── state/            # session, data hooks, clock style
+    │   │   └── theme/            # colors, spacing, fonts, light/dark
+    │   ├── assets/
+    │   ├── app.json
+    │   └── .env.example
     ├── backend/                  # Node.js / Express API
     │   ├── config/               # MongoDB + Cloudinary setup
-    │   ├── controllers/          # users, tasks, posts, uploads
-    │   ├── middleware/           # JWT auth
-    │   ├── models/               # User, Task, Post (Mongoose)
+    │   ├── controllers/          # users, tasks, series, posts, uploads
+    │   ├── middleware/           # JWT auth, rate limits, error handling
+    │   ├── models/               # User, Task, Series, Post (Mongoose)
     │   ├── routes/
+    │   ├── services/             # posts, repeating tasks, visibility
+    │   ├── test/                 # API tests
     │   ├── utils/
+    │   ├── app.js
     │   ├── index.js
     │   └── .env.example
-    └── mobile/                   # Flutter app
-        ├── lib/
-        │   ├── core/
-        │   │   ├── config/       # theme (light/dark tokens), routes
-        │   │   ├── models/       # ClockTask, TaskCategory
-        │   │   ├── services/     # API + user services
-        │   │   ├── state/        # theme, time format, categories, sync
-        │   │   └── utils/        # date/time formatting
-        │   └── presentation/
-        │       ├── screens/      # auth, home (clock + journal), diary (feed), settings
-        │       └── widgets/      # clock dial, cards, sheets, nav bar, pickers…
-        ├── assets/
-        └── .env.example
+    └── mobile/                   # the original Flutter app, kept for reference
 ```
 
 ---
 
 ## Roadmap
 
-- [ ] **Push notifications** for task reminders (reminders are saved, but nothing notifies you yet)
+### Done
+- [x] Repeating tasks and on-device reminders
+- [x] Profile page, settings page and private accounts
+- [x] Security hardening: ownership checks, rate limiting and secure session storage
+- [x] API tests
+- [x] Rebuild in React Native with a new look
+
+### Next
+- [ ] **Friends**: follow people, approve requests on private accounts, and filter the feed
+- [ ] **Songs and location** on posts
+- [ ] **Share cards** for Instagram stories, and saving to the gallery
+- [ ] **Moments**: quick photos for friends only, with streaks
+- [ ] **Messages** between friends
+- [ ] **iPhone widgets**
+
+### Later
 - [ ] **"Missed" view** for unfinished tasks from previous days
-- [ ] **Recurring tasks** (daily / weekly routines)
-- [ ] **Insights**: weekly time-by-category summaries and streaks
-- [ ] **Follow / friends** and a personalized feed
-- [ ] **Security hardening**: authorization on user routes, task ownership checks, rate limiting
-- [ ] Secure token storage and release signing for app-store builds
-- [ ] Automated tests (Flutter widget tests, API integration tests)
+- [ ] **Insights**: weekly time-by-category summaries
+- [ ] Push notifications for likes and comments
+- [ ] Release signing for app-store builds
 
 ---
 
@@ -342,7 +370,7 @@ cLock-In/
 Contributions, ideas and bug reports are welcome!
 
 1. Fork the repository and create a branch: `git checkout -b feature/my-feature`
-2. Make your changes and run `flutter analyze` (mobile) before committing.
+2. Make your changes, then run `npm test` in `clockin/backend`, and `npm test` and `npm run typecheck` in `clockin/app`.
 3. Commit with a clear message and open a Pull Request describing what changed and why.
 
 Please never commit `.env` files or real credentials.
@@ -358,6 +386,6 @@ Distributed under the **ISC License**.
 ## Acknowledgments
 
 - Inspired by the "unemployed clock" from the K-drama ***Love Next Door***.
-- Built with [Flutter](https://flutter.dev), [Express](https://expressjs.com), [MongoDB Atlas](https://www.mongodb.com/atlas) and [Cloudinary](https://cloudinary.com).
+- Built with [React Native](https://reactnative.dev), [Expo](https://expo.dev), [Express](https://expressjs.com), [MongoDB Atlas](https://www.mongodb.com/atlas) and [Cloudinary](https://cloudinary.com).
 
 <p align="center"><b>Here we cLock In! ⏰</b></p>
