@@ -60,10 +60,15 @@ function Navigator() {
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
-        <Stack.Protected guard={!!user}>
+        <Stack.Protected guard={user?.onboarded === false}>
+          <Stack.Screen name="welcome" />
+        </Stack.Protected>
+        <Stack.Protected guard={!!user && user.onboarded !== false}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="categories" />
+          <Stack.Screen name="notifications" />
+          <Stack.Screen name="post/[id]" />
           <Stack.Screen name="people" />
           <Stack.Screen name="blocked" />
           <Stack.Screen name="user/[id]" />
