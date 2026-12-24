@@ -1,62 +1,16 @@
-require("dotenv").config();
-const express = require("express");
-const cors = require("cors");
-const path = require("path");
-const bodyParser = require("body-parser");
-const connectDB = require("./config/db");
-const userRoutes = require("./routes/userRoutes");
-const taskRoutes = require("./routes/taskRoutes");
-const uploadRoutes = require("./routes/uploadRoutes");
-const postRoutes = require("./routes/postRoutes");
+require('dotenv').config();
+const connectDB = require('./config/db');
+const app = require('./app');
 
-const app = express();
-
-// Database Connection
-connectDB();
-
-// Middleware
-app.use(express.json());
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: true }));
-app.use(cors());
-
-const corsOptions = {
-  origin: "*", // Allow all origins
-  credentials: true, // Allow credentials
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
-  methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE"],
-  preflightContinue: false,
-  optionsSuccessStatus: 204, // For legacy browser support
-};
-
-app.options("", cors(corsOptions)); // Pre-flight request for all routes
-app.use(cors(corsOptions));
-
-// Curb Cores Error by adding a header here
-app.use((req, res, next) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "Origin, X-Requested-With, Content, Accept, Content-Type, Authorization"
-  );
-  res.setHeader(
-    "Access-Control-Allow-Methods",
-    "GET, POST, PUT, DELETE, PATCH, OPTIONS"
-  );
-  next();
-});
-
-// Routes
-app.use("/api/users", userRoutes);
-app.use("/api/tasks", taskRoutes);
-app.use("/api/upload", uploadRoutes);
-app.use("/api/posts", postRoutes);
-
-// Error Handling
-app.use((error, req, res, next) => {
-  console.error(error.stack);
-  res.status(500).json({ message: "Server Error" });
-});
+const missing = ['MONGO_URI', 'JWT_SECRET'].filter((name) => !process.env[name]);
+if (missing.length) {
+  console.error(`Missing in .env: ${missing.join(', ')}`);
+  process.exit(1);
+}
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+
+// Connect first, so requests never arrive before the database is ready.
+connectDB().then(() => {
+  app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+});

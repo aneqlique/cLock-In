@@ -1,8 +1,14 @@
 const express = require('express');
-// import functions
-const { getUsers, createUser, updateUser, deleteUser, loginUser } = require('../controllers/userController');
+const { createUser, loginUser, getMe, updateUser, deleteUser } = require('../controllers/userController');
+const authMiddleware = require('../middleware/authMiddleware');
+const { createAuthLimiter } = require('../middleware/rateLimit');
+
 const router = express.Router();
-router.route('/').get(getUsers).post(createUser);
-router.route('/:id').put(updateUser).delete(deleteUser);
-router.post('/login', loginUser);
+const authLimiter = createAuthLimiter();
+
+router.post('/', authLimiter, createUser);
+router.post('/login', authLimiter, loginUser);
+router.get('/me', authMiddleware, getMe);
+router.route('/:id').put(authMiddleware, updateUser).delete(authMiddleware, deleteUser);
+
 module.exports = router;

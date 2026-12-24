@@ -9,7 +9,7 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   // type: { type: String, enum: ['admin', 'editor', 'viewer'], default: 'editor' }, // Default to 'editor'
   username: { type: String, required: true, unique: true },
-  password: { type: String, required: true },
+  password: { type: String, required: true, select: false },
   // address: { type: String, required: true },
   // isActive: { type: Boolean, default: true },
   profilePicture: { type: String, default: '' },
@@ -37,6 +37,9 @@ const userSchema = new mongoose.Schema({
       { key: 'house', name: 'House', color: 3, icon: 'home' },
     ],
   },
+}, {
+  // Never send the password hash to clients
+  toJSON: { transform: (_, ret) => { delete ret.password; return ret; } },
 });
 
 module.exports = mongoose.model.userSchema || mongoose.model('User', userSchema);

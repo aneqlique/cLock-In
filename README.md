@@ -267,13 +267,13 @@ All endpoints are prefixed with `/api`. 🔒 means the request needs an `Authori
 |---|---|---|
 | `POST` | `/users` | Register a new user |
 | `POST` | `/users/login` | Log in; returns a JWT |
-| `GET` | `/users` | List users |
-| `PUT` | `/users/:id` | Update profile, theme, time format, categories or notification settings |
-| `DELETE` | `/users/:id` | Delete a user |
+| `GET` | `/users/me` 🔒 | Get the logged-in user's account |
+| `PUT` | `/users/:id` 🔒 | Update your own profile, theme, time format, categories or notification settings |
+| `DELETE` | `/users/:id` 🔒 | Delete your own account with its tasks and posts |
 | `GET` | `/tasks` 🔒 | Get the current user's tasks |
 | `POST` | `/tasks` 🔒 | Create a task |
 | `PUT` | `/tasks/:id` 🔒 | Update a task; setting `setPublic` creates or removes its post |
-| `DELETE` | `/tasks/:id` 🔒 | Delete a task |
+| `DELETE` | `/tasks/:id` 🔒 | Delete a task and its post |
 | `POST` | `/upload` 🔒 | Upload up to 10 images (multipart field `images`); returns Cloudinary URLs |
 | `GET` | `/posts` 🔒 | Get all public posts (newest first) |
 | `POST` | `/posts` 🔒 | Create, update or remove a post for a task |

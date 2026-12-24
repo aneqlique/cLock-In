@@ -218,25 +218,7 @@ class UserService {
     }
   }
 
-  // Fetch all users from backend (simple public GET)
-  Future<List<Map<String, dynamic>>> fetchUsers() async {
-    final response = await http.get(Uri.parse('$host/api/users'));
-    if (response.statusCode == 200) {
-      final decoded = jsonDecode(response.body);
-      if (decoded is List) {
-        return decoded.map<Map<String, dynamic>>((e) => (e as Map).cast<String, dynamic>()).toList();
-      } else if (decoded is Map && decoded['users'] is List) {
-        return (decoded['users'] as List)
-            .map<Map<String, dynamic>>((e) => (e as Map).cast<String, dynamic>())
-            .toList();
-      }
-      return [];
-    } else {
-      throw Exception('Failed to fetch users: ${response.statusCode}');
-    }
-  }
-
-  // Prefer authenticated current user endpoint
+  // The logged-in user's own account
   Future<Map<String, dynamic>?> getMe(String token) async {
     if (token.isEmpty) return null;
     final uri = Uri.parse('$host/api/users/me');
@@ -251,51 +233,13 @@ class UserService {
     return null;
   }
 
-  // Resolve current user by matching stored email/username against backend list
+  // Refresh the logged-in user from the backend and cache it on the device
   Future<Map<String, dynamic>?> fetchAndCacheCurrentUser() async {
     final prefs = await SharedPreferences.getInstance();
-    final storedId = prefs.getString('id') ?? '';
-    final storedEmail = prefs.getString('email') ?? '';
-    final storedUsername = prefs.getString('username') ?? '';
     final token = prefs.getString('token') ?? '';
-
-    // Try /users/me first
     final me = await getMe(token);
-    if (me != null && me.isNotEmpty) {
-      await saveUserData({'user': me, 'token': token});
-      return me;
-    }
-
-    final users = await fetchUsers();
-    Map<String, dynamic>? found;
-    if (storedId.isNotEmpty) {
-      found = users.firstWhere(
-        (u) {
-          final uid = (u['_id'] ?? u['id'] ?? '').toString();
-          return uid == storedId;
-        },
-        orElse: () => {},
-      );
-      if (found.isEmpty) found = null;
-    }
-    if (storedEmail.isNotEmpty && found == null) {
-      found = users.firstWhere(
-        (u) => (u['email']?.toString().toLowerCase() ?? '') == storedEmail.toLowerCase(),
-        orElse: () => {},
-      );
-      if (found.isEmpty) found = null;
-    }
-    if (found == null && storedUsername.isNotEmpty) {
-      found = users.firstWhere(
-        (u) => (u['username']?.toString().toLowerCase() ?? '') == storedUsername.toLowerCase(),
-        orElse: () => {},
-      );
-      if (found.isEmpty) found = null;
-    }
-    if (found != null && found.isNotEmpty) {
-      await saveUserData({'user': found, 'token': prefs.getString('token') ?? ''});
-      return found;
-    }
-    return null;
+    if (me == null || me.isEmpty) return null;
+    await saveUserData({'user': me, 'token': token});
+    return me;
   }
 }

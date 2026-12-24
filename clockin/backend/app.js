@@ -1,0 +1,24 @@
+const express = require('express');
+const cors = require('cors');
+const userRoutes = require('./routes/userRoutes');
+const taskRoutes = require('./routes/taskRoutes');
+const uploadRoutes = require('./routes/uploadRoutes');
+const postRoutes = require('./routes/postRoutes');
+const { notFound, errorHandler } = require('./middleware/errorHandler');
+
+const app = express();
+app.disable('x-powered-by');
+
+app.use(cors()); // any origin; requests are authorized by bearer token, not cookies
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.use('/api/users', userRoutes);
+app.use('/api/tasks', taskRoutes);
+app.use('/api/upload', uploadRoutes);
+app.use('/api/posts', postRoutes);
+
+app.use(notFound);
+app.use(errorHandler);
+
+module.exports = app;
