@@ -10,6 +10,8 @@ const REGISTER_FIELDS = ['firstName', 'lastName', 'email', 'username'];
 const EDITABLE_FIELDS = [
   ...REGISTER_FIELDS,
   'profilePicture',
+  'bio',
+  'isPrivate',
   'notificationSettings',
   'theme',
   'timeFormat',
@@ -60,14 +62,27 @@ const getMe = async (req, res) => {
   res.json(user);
 };
 
+// Posts and comments carry a copy of the author's name and photo.
+const refreshAuthorCopies = async (user) => {
+  const { username, profilePicture } = user;
+  await Post.updateMany({ userId: user._id }, { $set: { username, profilePicture } });
+  await Post.updateMany(
+    { 'comments.userId': user._id },
+    { $set: { 'comments.$[mine].username': username, 'comments.$[mine].profilePicture': profilePicture } },
+    { arrayFilters: [{ 'mine.userId': user._id }] }
+  );
+};
+
 const updateUser = async (req, res) => {
   requireSelf(req);
+  const updates = pick(req.body, EDITABLE_FIELDS);
   const user = await User.findByIdAndUpdate(
     req.user.id,
-    { $set: pick(req.body, EDITABLE_FIELDS) },
+    { $set: updates },
     { new: true, runValidators: true }
   );
   if (!user) throw new HttpError(404, 'User not found');
+  if ('username' in updates || 'profilePicture' in updates) await refreshAuthorCopies(user);
   res.json(user);
 };
 

@@ -105,6 +105,9 @@ class UserService {
     if ((user['profilePicture'] ?? '').toString().isNotEmpty) {
       await prefs.setString('profilePicture', user['profilePicture'].toString());
     }
+    // The login response has neither of these, so only touch them when present
+    if (user.containsKey('bio')) await prefs.setString('bio', (user['bio'] ?? '').toString());
+    if (user.containsKey('isPrivate')) await prefs.setBool('isPrivate', user['isPrivate'] == true);
     if ((user['theme'] ?? '').toString().isNotEmpty) {
       await prefs.setString('theme', user['theme'].toString());
     }
@@ -132,6 +135,8 @@ class UserService {
     } catch (_) {}
     return {
       'profilePicture': prefs.getString('profilePicture') ?? '',
+      'bio': prefs.getString('bio') ?? '',
+      'isPrivate': prefs.getBool('isPrivate') ?? false,
       'theme': prefs.getString('theme') ?? 'system',
       'notificationSettings': notificationSettings,
       'token': prefs.getString('token') ?? '',
@@ -216,6 +221,16 @@ class UserService {
       final body = res.body.isNotEmpty ? res.body : '<empty body>';
       throw Exception('Failed to update user: ${res.statusCode} $body');
     }
+  }
+
+  /// Saves changes to the logged-in user's account and refreshes the cached copy.
+  Future<void> updateCurrentUser(Map<String, dynamic> updates) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token') ?? '';
+    final id = prefs.getString('id') ?? '';
+    if (token.isEmpty || id.isEmpty) throw Exception('You are not logged in. Please log in again.');
+    final user = await updateUser(token: token, id: id, updates: updates);
+    await saveUserData({'user': user, 'token': token});
   }
 
   // The logged-in user's own account

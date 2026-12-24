@@ -13,6 +13,9 @@ const userSchema = new mongoose.Schema({
   // address: { type: String, required: true },
   // isActive: { type: Boolean, default: true },
   profilePicture: { type: String, default: '' },
+  bio: { type: String, trim: true, maxlength: [160, 'Your bio can be up to 160 characters'], default: '' },
+  // Private accounts don't show their posts to everyone
+  isPrivate: { type: Boolean, default: false },
   notificationSettings: {
     enabled: { type: Boolean, default: true },
     taskReminders: { type: Boolean, default: true },

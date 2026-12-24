@@ -106,7 +106,7 @@ class NotificationService {
     });
   }
 
-  // The switches on the Profile tab.
+  // The switches on the Settings page.
   static Future<bool> _remindersOn() async {
     final prefs = await SharedPreferences.getInstance();
     if ((prefs.getString('token') ?? '').isEmpty) return false;

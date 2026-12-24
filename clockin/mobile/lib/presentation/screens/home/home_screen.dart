@@ -8,7 +8,7 @@ import 'package:clockin/presentation/screens/auth/login_screen.dart';
 import 'package:clockin/presentation/screens/diary/diarytl_screen.dart';
 import 'package:clockin/presentation/screens/home/clock_view.dart';
 import 'package:clockin/presentation/screens/home/task_list_view.dart';
-import 'package:clockin/presentation/screens/settings/settings_screen.dart';
+import 'package:clockin/presentation/screens/profile/profile_screen.dart';
 import 'package:clockin/presentation/widgets/app_nav_bar.dart';
 
 /// App shell: Clock · Journal · Feed · Profile behind a floating nav bar.
@@ -36,7 +36,7 @@ class _HomeScreen extends State<HomeScreen> with SingleTickerProviderStateMixin 
     ClockView(key: _clockKey),
     const TaskListView(),
     const DiarytlScreen(),
-    const SettingsScreen(),
+    const ProfileScreen(),
   ];
 
   @override

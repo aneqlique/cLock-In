@@ -9,7 +9,7 @@ import '../../../core/state/data_sync.dart';
 import '../../widgets/category_picker.dart';
 import '../../widgets/dialogs.dart';
 
-/// Profile → Categories: add, edit, reorder and delete task categories.
+/// Settings → Categories: add, edit, reorder and delete task categories.
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
 

@@ -104,7 +104,9 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Comments**, shown in a threaded-style sheet.
 
 ### 👤 Profile & settings
-- Profile photo, name, username and email, with quick stats (journal entries and posts shared).
+- Your profile shows your photo, name, bio, quick stats and everything you've shared.
+- A separate **Settings** page, opened from the gear icon.
+- **Public or private account.** A private account hides its posts from everyone else.
 - **Light, Dark or System theme**, applied instantly and synced to your account.
 - **12-hour or 24-hour time**, applied everywhere: dial, cards, journal, feed and time pickers.
 - Notification preferences and ringtone.
@@ -281,7 +283,7 @@ All endpoints are prefixed with `/api`. 🔒 means the request needs an `Authori
 | `PUT` | `/series/:id` 🔒 | Change future days, plus the task in `taskId` |
 | `DELETE` | `/series/:id` 🔒 | Stop repeating; `?taskId=` also deletes that day's task |
 | `POST` | `/upload` 🔒 | Upload up to 10 images (multipart field `images`); returns Cloudinary URLs |
-| `GET` | `/posts` 🔒 | Get all public posts (newest first) |
+| `GET` | `/posts` 🔒 | Get the feed, newest first; `?userId=` returns one person's posts. Private accounts are left out |
 | `POST` | `/posts` 🔒 | Create, update or remove a post for a task |
 | `POST` | `/posts/:postId/like` 🔒 | Like or unlike a post |
 | `POST` | `/posts/:postId/comment` 🔒 | Add a comment |

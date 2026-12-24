@@ -144,6 +144,46 @@ test('likes toggle, comments validate, and deleting an account cleans up', async
   assert.equal(await Task.countDocuments(), 0);
 });
 
+test('private accounts hide their posts from everyone else', async () => {
+  const ana = await signUp('ana');
+  const bo = await signUp('bo');
+  const task = await makeTask(ana);
+  await ana.api('put', `/tasks/${task._id}`, { setPublic: true }).expect(200);
+  const postId = (await bo.api('get', '/posts').expect(200)).body[0]._id;
+  const count = async (user, query = '') => (await user.api('get', `/posts${query}`).expect(200)).body.length;
+  assert.equal(await count(bo, `?userId=${ana.id}`), 1);
+
+  await ana.api('put', `/users/${ana.id}`, { isPrivate: true }).expect(200);
+  assert.equal(await count(bo), 0);
+  assert.equal(await count(bo, `?userId=${ana.id}`), 0);
+  await bo.api('post', `/posts/${postId}/like`).expect(404);
+  await bo.api('post', `/posts/${postId}/comment`, { comment: 'hi' }).expect(404);
+  await bo.api('get', `/posts/${postId}/comments`).expect(404);
+  assert.equal(await count(ana), 1);
+  assert.equal(await count(ana, `?userId=${ana.id}`), 1);
+
+  await ana.api('put', `/users/${ana.id}`, { isPrivate: false }).expect(200);
+  assert.equal(await count(bo), 1);
+});
+
+test('bio has a limit, and renaming updates old posts and comments', async () => {
+  const ana = await signUp('ana');
+  const bo = await signUp('bo');
+  const bio = await ana.api('put', `/users/${ana.id}`, { bio: '  hello  ' }).expect(200);
+  assert.equal(bio.body.bio, 'hello');
+  await ana.api('put', `/users/${ana.id}`, { bio: 'x'.repeat(161) }).expect(400);
+
+  const task = await makeTask(ana);
+  await ana.api('put', `/tasks/${task._id}`, { setPublic: true }).expect(200);
+  const { _id } = await Post.findOne();
+  await ana.api('post', `/posts/${_id}/comment`, { comment: 'mine' }).expect(200);
+  await bo.api('post', `/posts/${_id}/comment`, { comment: 'theirs' }).expect(200);
+  await ana.api('put', `/users/${ana.id}`, { username: 'anna' }).expect(200);
+  const post = await Post.findById(_id);
+  assert.equal(post.username, 'anna');
+  assert.deepEqual(post.comments.map((c) => c.username), ['anna', 'bo']);
+});
+
 // 2026-01-05 is a Monday
 const weekdays = { ...newTask, days: [1, 2, 3, 4, 5], startDate: '2026-01-05' };
 const tasksOn = async (user, date) =>

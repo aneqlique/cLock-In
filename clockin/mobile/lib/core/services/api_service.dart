@@ -196,13 +196,14 @@ class ApiService {
   }
 
   // Get all public posts
-  static Future<List<dynamic>> getPosts(String token) async {
+  /// The feed, or only [userId]'s posts.
+  static Future<List<dynamic>> getPosts(String token, {String? userId}) async {
     if (token.isEmpty) {
       throw Exception('Failed to get posts: missing token (not logged in)');
     }
 
     final res = await http.get(
-      Uri.parse('$_baseUrl/posts'),
+      Uri.parse('$_baseUrl/posts${userId == null ? '' : '?userId=$userId'}'),
       headers: {'Authorization': 'Bearer $token'},
     );
 

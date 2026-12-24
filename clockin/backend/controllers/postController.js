@@ -2,13 +2,23 @@ const Post = require('../models/Post');
 const Task = require('../models/Task');
 const User = require('../models/User');
 const { publishTask, unpublishTask } = require('../services/postService');
+const { canSeePostsOf, hiddenAuthorIds, requireVisiblePost } = require('../services/visibilityService');
 const { HttpError } = require('../utils/http');
 
 const MAX_COMMENT_LENGTH = 1000;
 
-// Get all public posts
+// The feed, or one person's posts with ?userId=
 const getPosts = async (req, res) => {
-  const posts = await Post.find()
+  const { userId } = req.query;
+  let filter;
+  if (userId === undefined) {
+    filter = { userId: { $nin: await hiddenAuthorIds(req.user.id) } };
+  } else {
+    if (typeof userId !== 'string') throw new HttpError(400, 'Invalid userId');
+    if (!(await canSeePostsOf(req.user.id, userId))) return res.json([]);
+    filter = { userId };
+  }
+  const posts = await Post.find(filter)
     .sort({ createdAt: -1 })
     .populate('userId', 'username profilePicture')
     .lean();
@@ -42,6 +52,7 @@ const createOrUpdatePost = async (req, res) => {
 const toggleLike = async (req, res) => {
   const { postId } = req.params;
   const userId = req.user.id;
+  await requireVisiblePost(postId, userId);
 
   const post =
     (await Post.findOneAndUpdate(
@@ -66,6 +77,7 @@ const addComment = async (req, res) => {
     throw new HttpError(400, `Comments can be up to ${MAX_COMMENT_LENGTH} characters`);
   }
 
+  await requireVisiblePost(req.params.postId, req.user.id);
   const user = await User.findById(req.user.id);
   if (!user) throw new HttpError(404, 'User not found');
 
@@ -83,6 +95,7 @@ const addComment = async (req, res) => {
 };
 
 const getComments = async (req, res) => {
+  await requireVisiblePost(req.params.postId, req.user.id);
   const post = await Post.findById(req.params.postId).select('comments');
   if (!post) throw new HttpError(404, 'Post not found');
   res.json(post.comments);
