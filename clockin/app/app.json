@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.aneqlique.clockin",
-      "adaptiveIcon": { "backgroundColor": "#EAE6E0", "foregroundImage": "./assets/icon.png" }
+      "adaptiveIcon": { "backgroundColor": "#EAE6E0", "foregroundImage": "./assets/adaptive-icon.png" }
     },
     "plugins": [
       "expo-router",
@@ -41,7 +41,28 @@
         "locationFullAccuracyPermission": false,
         "motionUsagePermission": false
       }],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-background-task",
+      ["expo-widgets", {
+        "enableAndroid": true,
+        "widgets": [
+          {
+            "name": "TodoWidget", "displayName": "To-do note", "description": "Today's tasks on a sticky note.",
+            "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge"], "initialLayout": "./src/widgets/TodoWidget.tsx" },
+            "android": { "targetCellWidth": 3, "targetCellHeight": 2, "minWidth": 180, "initialLayout": "./src/widgets/TodoWidget.android.tsx" }
+          },
+          {
+            "name": "ClockWidget", "displayName": "Cute clock", "description": "Your day around the clock.",
+            "ios": { "supportedFamilies": ["systemSmall", "systemLarge"], "contentMarginsDisabled": true, "initialLayout": "./src/widgets/ClockWidget.tsx" },
+            "android": { "targetCellWidth": 2, "targetCellHeight": 2, "minWidth": 110, "initialLayout": "./src/widgets/ClockWidget.android.tsx" }
+          },
+          {
+            "name": "MomentWidget", "displayName": "Moments", "description": "The latest moment from a friend.",
+            "ios": { "supportedFamilies": ["systemSmall", "systemLarge"], "contentMarginsDisabled": true, "initialLayout": "./src/widgets/MomentWidget.tsx" },
+            "android": { "targetCellWidth": 2, "targetCellHeight": 2, "minWidth": 110, "initialLayout": "./src/widgets/MomentWidget.android.tsx" }
+          }
+        ]
+      }]
     ],
     "experiments": { "typedRoutes": true }
   }

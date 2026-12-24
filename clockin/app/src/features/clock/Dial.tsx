@@ -1,9 +1,9 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, type Ref } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
-import { Creature } from '@/components/Creature';
+import { Creature, CreatureShapes } from '@/components/Creature';
 import { Grain } from '@/components/Panel';
 import { Text } from '@/components/Text';
 import { categoryIcon, type IconName } from '@/lib/categories';
@@ -13,21 +13,21 @@ import type { ClockStyle } from '@/state/clockStyle';
 import { useCategories } from '@/state/data';
 import { useUse24h } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, palette } from '@/theme/tokens';
+import { fonts, palette, tintOn } from '@/theme/tokens';
 import { minutesLeft } from './NowCard';
 
 const TAU = Math.PI * 2;
 const angleOf = (minute: number) => (minute / 1440) * TAU - Math.PI / 2;
 
 /** Face colors: `ink` draws on the face, `track` sits behind the arcs. */
-type Skin = { face: string; ink: string; track: string };
+type Skin = { face: string; ink: string; track: string; dark: boolean };
 
 function skinFor(style: ClockStyle, dark: boolean, hour: number, allDone: boolean): Skin {
-  if (style === 'classic') return { face: dark ? palette.night : '#151515', ink: palette.cream, track: '#FFFFFF14' };
-  if (allDone) return { face: '#A9BAA2', ink: palette.ink, track: '#FFFFFF66' }; // pleased: sage
-  if (hour >= 21 || hour < 6) return { face: '#27303B', ink: palette.cream, track: '#FFFFFF17' }; // asleep: night ink
-  if (hour >= 18) return { face: '#4E6378', ink: palette.cream, track: '#FFFFFF24' }; // winding down: dusk blue
-  return { face: '#E3D2AC', ink: palette.ink, track: '#FFFFFF80' }; // awake: sand
+  if (style === 'classic') return { face: dark ? palette.night : '#151515', ink: palette.cream, track: '#FFFFFF14', dark: true };
+  if (allDone) return { face: '#C9CFB2', ink: palette.ink, track: '#FFFFFF80', dark: false }; // pleased: pale olive
+  if (hour >= 21 || hour < 6) return { face: '#211E1B', ink: palette.cream, track: '#FFFFFF17', dark: true }; // asleep: soft black
+  if (hour >= 18) return { face: '#D5C7B0', ink: palette.ink, track: '#FFFFFF73', dark: false }; // winding down: deeper beige
+  return { face: '#E9E0D1', ink: palette.ink, track: '#FFFFFF99', dark: false }; // awake: beige
 }
 
 type Props = {
@@ -46,7 +46,7 @@ type Props = {
  * never change, only the color and grain follow the time of day.
  */
 export function Dial({ size, style, tasks, current, next, now, onTaskPress }: Props) {
-  const { dark, tint } = useTheme();
+  const { dark } = useTheme();
   const { byKey } = useCategories();
   const use24h = useUse24h();
   const cute = style === 'cute';
@@ -111,7 +111,7 @@ export function Dial({ size, style, tasks, current, next, now, onTaskPress }: Pr
                 key={t.id}
                 task={t}
                 current={t.id === current?.id}
-                color={tint(byKey(t.category).color)}
+                tint={tintOn(skin.dark, byKey(t.category).color)}
                 icon={categoryIcon(byKey(t.category).icon)}
                 nowAngle={nowAngle}
                 ink={skin.ink}
@@ -150,6 +150,41 @@ export function Dial({ size, style, tasks, current, next, now, onTaskPress }: Pr
         </View>
       </Pressable>
     </Animated.View>
+  );
+}
+
+/** The cute clock as one still drawing, without a hand, for the home screen widget. */
+export function ClockFace({ size, tasks, night = false, ref }: { size: number; tasks: ClockTask[]; night?: boolean; ref: Ref<Svg> }) {
+  const { byKey } = useCategories();
+  const use24h = useUse24h();
+  const mid = size / 2;
+  const r = mid - 2;
+  const allDone = tasks.length > 0 && tasks.every((t) => t.done);
+  const skin = skinFor('cute', false, night ? 23 : 12, allDone && !night);
+  const width = r * 0.72;
+  return (
+    <Svg ref={ref} width={size} height={size}>
+      <Circle cx={mid} cy={mid} r={r} fill={skin.face} />
+      <Circle cx={mid} cy={mid} r={r * 0.775} strokeWidth={r * 0.17} stroke={skin.track} fill="none" />
+      <Ticks mid={mid} r={r} ink={skin.ink} use24h={use24h} />
+      {tasks.map((t) => (
+        <TaskArc
+          key={t.id}
+          task={t}
+          current={false}
+          tint={tintOn(skin.dark, byKey(t.category).color)}
+          icon={categoryIcon(byKey(t.category).icon)}
+          nowAngle={NaN} // no hand to make room for
+          ink={skin.ink}
+          mid={mid}
+          trackR={r * 0.775}
+          trackW={r * 0.17}
+        />
+      ))}
+      <G transform={`translate(${mid - width / 2} ${mid - width * 0.47}) scale(${width / 632})`}>
+        <CreatureShapes ink={skin.ink} hands={skin.face} />
+      </G>
+    </Svg>
   );
 }
 
@@ -222,8 +257,8 @@ function arcPath(mid: number, inner: number, outer: number, a0: number, a1: numb
   ].join('');
 }
 
-function TaskArc({ task, current, color, icon, nowAngle, ink, mid, trackR, trackW }: {
-  task: ClockTask; current: boolean; color: string; icon: IconName; nowAngle: number; ink: string; mid: number; trackR: number; trackW: number;
+function TaskArc({ task, current, tint, icon, nowAngle, ink, mid, trackR, trackW }: {
+  task: ClockTask; current: boolean; tint: ReturnType<typeof tintOn>; icon: IconName; nowAngle: number; ink: string; mid: number; trackR: number; trackW: number;
 }) {
   const sweep = (task.duration / 1440) * TAU;
   const gap = Math.min(0.012, sweep * 0.15);
@@ -252,14 +287,14 @@ function TaskArc({ task, current, color, icon, nowAngle, ink, mid, trackR, track
 
   return (
     <G>
-      {current && <Path d={path} fill="none" stroke={color} strokeOpacity={0.4} strokeWidth={9} strokeLinejoin="round" />}
-      <Path d={path} fill={color} fillOpacity={task.done ? 0.38 : 1} stroke={current ? ink : 'none'} strokeWidth={current ? 2 : 0} />
+      {current && <Path d={path} fill="none" stroke={tint.fill} strokeOpacity={0.4} strokeWidth={9} strokeLinejoin="round" />}
+      <Path d={path} fill={tint.fill} fillOpacity={task.done ? 0.38 : 1} stroke={current ? ink : 'none'} strokeWidth={current ? 2 : 0} />
       {!!label && (
         <SvgText
           x={x}
           y={y + fontSize * (title ? 0.35 : 0.5)}
           transform={`rotate(${turn} ${x} ${y})`}
-          fill={task.done ? ink : palette.ink}
+          fill={task.done ? ink : tint.on}
           fillOpacity={task.done ? 0.6 : 1}
           fontFamily={title ? fonts.extrabold : 'material'}
           fontSize={fontSize}
@@ -278,14 +313,14 @@ function SunOrMoon({ x, y, day }: { x: number; y: number; day: boolean }) {
     return (
       <G transform={`translate(${x} ${y})`}>
         <Circle r={12} fill={palette.cream} />
-        <Path d="M3.2 -6.4A6.8 6.8 0 1 0 6.4 3.2A5.4 5.4 0 0 1 3.2 -6.4Z" fill="#4E6378" />
+        <Path d="M3.2 -6.4A6.8 6.8 0 1 0 6.4 3.2A5.4 5.4 0 0 1 3.2 -6.4Z" fill="#354024" />
       </G>
     );
   }
   return (
     <G transform={`translate(${x} ${y})`}>
       <Circle r={12} fill={palette.ink} />
-      <Circle r={4} fill="#E3D2AC" />
+      <Circle r={4} fill="#E9E0D1" />
       {Array.from({ length: 8 }, (_, i) => {
         const a = (i / 8) * TAU;
         return (
@@ -295,7 +330,7 @@ function SunOrMoon({ x, y, day }: { x: number; y: number; day: boolean }) {
             y1={Math.sin(a) * 6}
             x2={Math.cos(a) * 8}
             y2={Math.sin(a) * 8}
-            stroke="#E3D2AC"
+            stroke="#E9E0D1"
             strokeWidth={1.8}
             strokeLinecap="round"
           />
