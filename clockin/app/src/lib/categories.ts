@@ -53,7 +53,7 @@ export const findCategory = (list: Category[], key: string): Category =>
   list.find((c) => c.key === key) ?? fallbackCategory(key);
 
 /** Posts by others carry a snapshot of the author's category. */
-export function postCategory(post: Post): Category {
+export function postCategory(post: Pick<Post, 'category' | 'categoryLabel' | 'categoryColor' | 'categoryIcon'>): Category {
   const fallback = fallbackCategory(post.category);
   if (!post.categoryLabel) return fallback;
   return {

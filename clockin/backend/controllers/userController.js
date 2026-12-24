@@ -3,6 +3,8 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Task = require('../models/Task');
 const Post = require('../models/Post');
+const Follow = require('../models/Follow');
+const Block = require('../models/Block');
 const Series = require('../models/Series');
 const { HttpError, pick } = require('../utils/http');
 
@@ -83,6 +85,10 @@ const updateUser = async (req, res) => {
   );
   if (!user) throw new HttpError(404, 'User not found');
   if ('username' in updates || 'profilePicture' in updates) await refreshAuthorCopies(user);
+  // A public account doesn't need to approve anyone, so waiting requests go through.
+  if (updates.isPrivate === false) {
+    await Follow.updateMany({ to: user._id, status: 'pending' }, { $set: { status: 'accepted' } });
+  }
   res.json(user);
 };
 
@@ -93,6 +99,8 @@ const deleteUser = async (req, res) => {
   await Series.deleteMany({ user: userId });
   await Task.deleteMany({ user: userId });
   await Post.deleteMany({ userId });
+  await Follow.deleteMany({ $or: [{ from: userId }, { to: userId }] });
+  await Block.deleteMany({ $or: [{ from: userId }, { to: userId }] });
   await Post.updateMany({ 'comments.userId': userId }, { $pull: { comments: { userId } } });
   await Post.updateMany({ likedBy: userId }, { $pull: { likedBy: userId }, $inc: { likes: -1 } });
   await User.findByIdAndDelete(userId);

@@ -5,7 +5,7 @@ import { api } from '@/api';
 import { DEFAULT_CATEGORIES, findCategory } from '@/lib/categories';
 import { dateKey } from '@/lib/dates';
 import { toClockTask, type ClockTask } from '@/lib/tasks';
-import type { Task } from '@/lib/types';
+import type { FeedScope, Task } from '@/lib/types';
 import { useSession } from './session';
 
 /** The current time, updated when the minute changes and when the app comes back. */
@@ -59,10 +59,15 @@ export function useSeries() {
   return useQuery({ queryKey: ['series'], queryFn: api.series, enabled: !!user });
 }
 
-/** The feed, or one person's posts. */
-export function usePosts(userId?: string) {
+export function useFeed(scope: FeedScope) {
   const { user } = useSession();
-  return useQuery({ queryKey: ['posts', userId ?? 'feed'], queryFn: () => api.posts(userId), enabled: !!user });
+  return useQuery({ queryKey: ['posts', 'feed', scope], queryFn: () => api.feed(scope), enabled: !!user });
+}
+
+/** One person's posts. */
+export function usePosts(userId: string) {
+  const { user } = useSession();
+  return useQuery({ queryKey: ['posts', 'user', userId], queryFn: () => api.postsOf(userId), enabled: !!user });
 }
 
 /** Call after changing tasks, repeats or sharing. Resolves once fresh data has arrived. */

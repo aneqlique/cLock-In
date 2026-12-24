@@ -13,10 +13,11 @@ type Props = {
   height: number;
   onPress?: (index: number) => void;
   onDoublePress?: () => void;
+  onPageChange?: (index: number) => void;
 };
 
 /** Swipeable photos with a "2/5" counter and dots. `width` is the space it fills. */
-export function PhotoCarousel({ images, width, height, onPress, onDoublePress }: Props) {
+export function PhotoCarousel({ images, width, height, onPress, onDoublePress, onPageChange }: Props) {
   const { c } = useTheme();
   const [scrolledTo, setPage] = useState(0);
   const page = Math.min(scrolledTo, Math.max(images.length - 1, 0));
@@ -34,7 +35,9 @@ export function PhotoCarousel({ images, width, height, onPress, onDoublePress }:
           scrollEventThrottle={32}
           onScroll={(e) => {
             const next = Math.round(e.nativeEvent.contentOffset.x / width);
-            if (next >= 0 && next < images.length) setPage(next);
+            if (next < 0 || next >= images.length || next === scrolledTo) return;
+            setPage(next);
+            onPageChange?.(next);
           }}
         >
           {images.map((uri, i) => (

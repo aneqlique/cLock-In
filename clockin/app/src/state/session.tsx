@@ -120,6 +120,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       // Posts show the author's name and photo, and privacy changes what's visible.
       if ('username' in updates || 'profilePicture' in updates || 'isPrivate' in updates) {
         queries.invalidateQueries({ queryKey: ['posts'] });
+        queries.invalidateQueries({ queryKey: ['people'] });
       }
     },
     [queries, setUser]

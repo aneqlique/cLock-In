@@ -7,6 +7,7 @@ import { Photo } from '@/components/photos/Photo';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
 import { categoryIcon } from '@/lib/categories';
+import { useAudiences, useInGroupPost } from '@/features/social/audience';
 import { formatRange } from '@/lib/dates';
 import type { Task } from '@/lib/types';
 import { useCategories } from '@/state/data';
@@ -22,7 +23,11 @@ export function JournalCard({ task, onPress }: { task: Task; onPress: () => void
   const category = byKey(task.category);
   const time = formatRange(task.timeRange, use24h);
   const images = task.images ?? [];
-  const label = [task.taskTitle, category.name, time, task.setPublic && 'on the feed'].filter(Boolean).join(', ');
+  const audiences = useAudiences();
+  const inPost = useInGroupPost()(task._id);
+  const audience = audiences[task.audience ?? 'everyone'];
+  const shared = task.setPublic ? { label: audience.label, icon: audience.icon } : inPost ? { label: 'In a post', icon: 'collections' as const } : null;
+  const label = [task.taskTitle, category.name, time, shared && `shared: ${shared.label}`].filter(Boolean).join(', ');
   const card = { borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' } as const;
 
   if (images.length) {
@@ -32,7 +37,7 @@ export function JournalCard({ task, onPress }: { task: Task; onPress: () => void
         <Scrim />
         <View style={{ flex: 1, justifyContent: 'space-between', padding: 14 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <View>{task.setPublic && <Badge label="On feed" icon="public" />}</View>
+            <View>{shared && <Badge {...shared} />}</View>
             {images.length > 1 && <Badge label={String(images.length)} icon="photo-library" color="#0000008C" textColor="#FFFFFF" />}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
@@ -60,7 +65,7 @@ export function JournalCard({ task, onPress }: { task: Task; onPress: () => void
       </View>
       <View style={{ flex: 1, padding: 14, gap: 8 }}>
         <CategoryChip category={category} />
-        {task.setPublic && <Badge label="On feed" icon="public" />}
+        {shared && <Badge {...shared} />}
         <View style={{ flex: 1 }} />
         {!!task.description && <Text variant="small" numberOfLines={5}>{task.description}</Text>}
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>

@@ -127,9 +127,10 @@ export default function SettingsScreen() {
           <Row
             icon={user.isPrivate ? 'lock-outline' : 'public'}
             title="Private account"
-            hint={user.isPrivate ? 'Only you can see your posts' : 'Everyone can see your posts'}
+            hint={user.isPrivate ? 'Only followers you approve can see your posts' : 'Everyone can see your posts'}
             right={<Toggle label="Private account" value={!!user.isPrivate} onChange={(isPrivate) => void save({ isPrivate })} />}
           />
+          <Row icon="block" title="Blocked accounts" onPress={() => router.push('/blocked')} />
         </Section>
 
         <Panel>

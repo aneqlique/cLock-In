@@ -22,8 +22,11 @@
       "expo-image",
       ["expo-splash-screen", { "image": "./assets/icon.png", "imageWidth": 180, "backgroundColor": "#EAE6E0" }],
       "expo-secure-store",
-      "expo-notifications",
-      ["expo-image-picker", { "photosPermission": "Add photos to your journal entries and profile." }],
+      ["expo-notifications", { "enableRemoteNotifications": false }],
+      ["expo-image-picker", {
+        "photosPermission": "Add photos to your journal entries and profile.",
+        "cameraPermission": "Take photos for your tasks and journal entries."
+      }],
       "@react-native-community/datetimepicker"
     ],
     "experiments": { "typedRoutes": true }

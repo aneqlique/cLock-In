@@ -5,21 +5,23 @@ import { Badge, Button, CircleButton } from '@/components/buttons';
 import { CategoryChip } from '@/components/CategoryChip';
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { confirm, toast } from '@/components/feedback';
-import { ErrorNote, Field, FieldLabel, Row, TimeField, Toggle } from '@/components/fields';
+import { ErrorNote, Field, FieldLabel, TimeField } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { ImageViewer } from '@/components/photos/ImageViewer';
 import { PhotoCarousel } from '@/components/photos/PhotoCarousel';
 import { Sheet } from '@/components/Sheet';
+import { AudiencePicker, AudienceSheet, sharingOf, sharingUpdate, useAudiences, useInGroupPost, type Sharing } from '@/features/social/audience';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
 import { formatDay, formatRange, parseRange, toHHmm } from '@/lib/dates';
 import { entryDate } from '@/lib/tasks';
 import type { Task } from '@/lib/types';
 import { useCategories, usePatchTask, useRefreshTasks, useTasks } from '@/state/data';
-import { useUse24h, useUser } from '@/state/session';
+import { useUse24h } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, space } from '@/theme/tokens';
-import { PhotoEditor, type NewPhoto } from './PhotoEditor';
+import { space } from '@/theme/tokens';
+import { PhotoEditor } from './PhotoEditor';
+import type { NewPhoto } from './pickPhotos';
 
 type Props = { task: Task | null; startEditing?: boolean; onClose: () => void };
 
@@ -37,7 +39,7 @@ type Draft = {
   notes: string;
   saved: string[];
   added: NewPhoto[];
-  isPublic: boolean;
+  sharing: Sharing;
 };
 
 const toDraft = (task: Task): Draft => {
@@ -50,7 +52,7 @@ const toDraft = (task: Task): Draft => {
     notes: task.description ?? '',
     saved: task.images ?? [],
     added: [],
-    isPublic: task.setPublic,
+    sharing: sharingOf(task),
   };
 };
 
@@ -61,6 +63,8 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
   // The cached copy is newer than the one the parent opened us with
   const task = data?.find((t) => t._id === initial._id) ?? initial;
 
+  const audiences = useAudiences();
+  const [choosing, setChoosing] = useState(false);
   const [editing, setEditing] = useState(startEditing);
   const [draft, setDraft] = useState(() => toDraft(task));
   const [original, setOriginal] = useState(draft);
@@ -108,12 +112,12 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
         timeRange: timeChanged ? `${toHHmm(draft.start)}-${toHHmm(draft.end)}` : task.timeRange,
         description: draft.notes.trim(),
         images,
-        setPublic: draft.isPublic,
+        ...sharingUpdate(draft.sharing),
       });
       patchTask(task._id, updated);
       setEditing(false);
       void refresh();
-      toast(updated.setPublic ? 'Saved and shared to the feed' : 'Entry saved');
+      toast(updated.setPublic && draft.sharing !== original.sharing ? `Saved and shared with ${audiences[draft.sharing].label.toLowerCase()}` : 'Entry saved');
       if (startEditing) onClose();
     } catch (e) {
       setError(errorMessage(e));
@@ -122,14 +126,13 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
     }
   };
 
-  const toggleShare = async () => {
+  const share = async (next: Sharing) => {
     if (busy) return;
-    const next = !task.setPublic;
     setBusy('share');
     try {
-      patchTask(task._id, await api.updateTask(task._id, { setPublic: next }));
+      patchTask(task._id, await api.updateTask(task._id, sharingUpdate(next)));
       void refresh();
-      toast(next ? 'Shared to the feed' : 'Removed from the feed');
+      toast(next === 'me' ? 'Only you can see it now' : `Shared with ${audiences[next].label.toLowerCase()}`);
     } catch (e) {
       toast(`Couldn't update sharing. ${errorMessage(e)}`);
     } finally {
@@ -171,12 +174,12 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
       footer={
         editing ? undefined : (
           <Button
-            label={task.setPublic ? 'Remove from feed' : 'Share to feed'}
-            icon={task.setPublic ? 'public-off' : 'public'}
+            label={task.setPublic ? `Shared with ${audiences[sharingOf(task)].label.toLowerCase()}` : 'Share'}
+            icon={task.setPublic ? audiences[sharingOf(task)].icon : 'send'}
             variant={task.setPublic ? 'secondary' : 'primary'}
             loading={busy === 'share'}
             disabled={busy === 'delete'}
-            onPress={toggleShare}
+            onPress={() => setChoosing(true)}
           />
         )
       }
@@ -186,6 +189,7 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
       ) : (
         <EntryDetails task={task} onAddPhotos={startEdit} />
       )}
+      <AudienceSheet visible={choosing} value={sharingOf(task)} onPick={share} onClose={() => setChoosing(false)} />
     </Sheet>
   );
 }
@@ -198,6 +202,8 @@ function EntryDetails({ task, onAddPhotos }: { task: Task; onAddPhotos: () => vo
   const [viewing, setViewing] = useState<number | null>(null);
   const images = task.images ?? [];
   const date = entryDate(task);
+  const inPost = useInGroupPost()(task._id);
+  const shared = useAudiences()[sharingOf(task)];
   return (
     <>
       {images.length ? (
@@ -219,7 +225,8 @@ function EntryDetails({ task, onAddPhotos }: { task: Task; onAddPhotos: () => vo
           <CategoryChip category={byKey(task.category)} />
           <Badge icon="schedule" label={formatRange(task.timeRange, use24h)} color={c.circle} />
           {date && <Badge icon="event" label={`${formatDay(date)}, ${date.getFullYear()}`} color={c.circle} />}
-          {task.setPublic ? <Badge icon="public" label="On the feed" /> : <Badge icon="lock-outline" label="Private" color={c.circle} />}
+          {(task.setPublic || !inPost) && <Badge icon={shared.icon} label={shared.label} color={task.setPublic ? undefined : c.circle} />}
+          {inPost && <Badge icon="collections" label="In a post" />}
         </View>
       </Panel>
       <Panel tone="soft" style={{ gap: space.sm }}>
@@ -234,7 +241,7 @@ function EntryDetails({ task, onAddPhotos }: { task: Task; onAddPhotos: () => vo
 function EntryForm({ draft, onChange, error, saving }: {
   draft: Draft; onChange: (patch: Partial<Draft>) => void; error: string | null; saving: boolean;
 }) {
-  const { isPrivate } = useUser();
+  const audiences = useAudiences();
   return (
     <View pointerEvents={saving ? 'none' : 'auto'} style={{ gap: space.xs, opacity: saving ? 0.6 : 1 }}>
       <ErrorNote message={error} />
@@ -253,13 +260,9 @@ function EntryForm({ draft, onChange, error, saving }: {
         </View>
         <Field label="Notes" placeholder="How did it go?" multiline value={draft.notes} onChangeText={(notes) => onChange({ notes })} autoCapitalize="sentences" />
       </Panel>
-      <Panel style={{ paddingVertical: space.md, borderRadius: radius.lg }}>
-        <Row
-          icon="public"
-          title="Share to feed"
-          hint={isPrivate ? 'Your account is private, so only you can see it' : 'Post this entry with its photos'}
-          right={<Toggle label="Share to feed" value={draft.isPublic} onChange={(isPublic) => onChange({ isPublic })} />}
-        />
+      <Panel>
+        <FieldLabel right={<Text variant="small" muted>{audiences[draft.sharing].hint}</Text>}>Who can see it</FieldLabel>
+        <AudiencePicker value={draft.sharing} choices={['everyone', 'friends', 'me']} onChange={(sharing) => onChange({ sharing })} />
       </Panel>
     </View>
   );

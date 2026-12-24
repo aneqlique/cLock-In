@@ -11,18 +11,20 @@ const User = require('../models/User');
 const Post = require('../models/Post');
 const Task = require('../models/Task');
 const Series = require('../models/Series');
+const Follow = require('../models/Follow');
+const Block = require('../models/Block');
 
 let mongo;
 before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
-  await Promise.all([User.init(), Task.init()]); // unique indexes
+  await Promise.all([User.init(), Task.init(), Follow.init(), Block.init()]); // unique indexes
 });
 after(async () => {
   await mongoose.disconnect();
   await mongo?.stop();
 });
-beforeEach(() => Promise.all([User.deleteMany(), Task.deleteMany(), Post.deleteMany(), Series.deleteMany()]));
+beforeEach(() => Promise.all([User.deleteMany(), Task.deleteMany(), Post.deleteMany(), Series.deleteMany(), Follow.deleteMany(), Block.deleteMany()]));
 
 const signUp = async (username) => {
   const profile = { firstName: 'Test', lastName: 'User', username, email: `${username}@example.com` };
@@ -65,7 +67,7 @@ test('every private endpoint needs a token, and users cannot be listed', async (
   for (const [method, path] of [
     ['get', '/users/me'], ['put', `/users/${id}`], ['delete', `/users/${id}`],
     ['get', '/tasks'], ['put', `/tasks/${id}`], ['delete', `/tasks/${id}`],
-    ['get', '/series'], ['put', `/series/${id}`], ['get', '/posts'], ['post', '/upload'],
+    ['get', '/series'], ['put', `/series/${id}`], ['get', '/posts'], ['get', '/people?q=ana'], ['get', `/people/${id}`], ['post', `/people/${id}/follow`], ['post', '/upload'],
   ]) {
     await request(app)[method](`/api${path}`).expect(401);
   }
@@ -164,6 +166,185 @@ test('private accounts hide their posts from everyone else', async () => {
 
   await ana.api('put', `/users/${ana.id}`, { isPrivate: false }).expect(200);
   assert.equal(await count(bo), 1);
+});
+
+const share = async (user) => {
+  const task = await makeTask(user);
+  await user.api('put', `/tasks/${task._id}`, { status: 'completed', setPublic: true }).expect(200);
+  return (await user.api('get', `/posts?userId=${user.id}`).expect(200)).body[0];
+};
+const feed = async (user, scope) =>
+  (await user.api('get', `/posts${scope ? `?scope=${scope}` : ''}`).expect(200)).body.map((p) => p.username).sort();
+
+test('public accounts can be followed freely, and following back makes friends', async () => {
+  const [ana, bo, cy] = [await signUp('ana'), await signUp('bo'), await signUp('cy')];
+  for (const user of [ana, bo, cy]) await share(user);
+
+  const { body } = await ana.api('post', `/people/${bo.id}/follow`).expect(200);
+  assert.deepEqual(body.relation, { following: 'accepted', followsYou: 'none', friends: false, blocked: false });
+  await ana.api('post', `/people/${bo.id}/follow`).expect(200); // twice is fine
+  assert.equal(await Follow.countDocuments(), 1);
+  assert.deepEqual(await feed(ana), ['ana', 'bo', 'cy']);
+  assert.deepEqual(await feed(ana, 'following'), ['bo']);
+  assert.deepEqual(await feed(ana, 'friends'), []);
+
+  await bo.api('post', `/people/${ana.id}/follow`).expect(200);
+  assert.deepEqual(await feed(ana, 'friends'), ['bo']);
+  const seen = (await cy.api('get', `/people/${ana.id}`).expect(200)).body;
+  assert.deepEqual(seen.counts, { followers: 1, following: 1, friends: 1, posts: 1 });
+  assert.equal(seen.email, undefined);
+  const friends = (await cy.api('get', `/people/${ana.id}/friends`).expect(200)).body;
+  assert.deepEqual(friends.map((f) => f.username), ['bo']);
+
+  await ana.api('delete', `/people/${bo.id}/follow`).expect(200);
+  assert.deepEqual(await feed(bo, 'friends'), []);
+  await ana.api('post', `/people/${ana.id}/follow`).expect(400);
+});
+
+test('private accounts approve followers, and going public lets waiting requests in', async () => {
+  const [ana, bo, cy] = [await signUp('ana'), await signUp('bo'), await signUp('cy')];
+  const post = await share(ana);
+  await ana.api('put', `/users/${ana.id}`, { isPrivate: true }).expect(200);
+
+  const asked = await bo.api('post', `/people/${ana.id}/follow`).expect(200);
+  assert.equal(asked.body.relation.following, 'pending');
+  assert.deepEqual(await feed(bo), []);
+  assert.deepEqual(await feed(bo, 'following'), []);
+  await bo.api('get', `/people/${ana.id}/followers`).expect(403);
+  assert.equal((await bo.api('get', `/people/${ana.id}`).expect(200)).body.canSeePosts, false);
+  await bo.api('post', `/people/${bo.id}/accept`).expect(404); // can't approve yourself
+  await bo.api('post', `/people/${ana.id}/accept`).expect(404);
+
+  const requests = (await ana.api('get', '/people/requests').expect(200)).body;
+  assert.deepEqual(requests.map((r) => r.username), ['bo']);
+  await ana.api('post', `/people/${bo.id}/accept`).expect(200);
+  assert.deepEqual(await feed(bo), ['ana']);
+  await bo.api('post', `/posts/${post._id}/like`).expect(200);
+
+  await ana.api('delete', `/people/${bo.id}/follower`).expect(200);
+  assert.deepEqual(await feed(bo), []);
+
+  await cy.api('post', `/people/${ana.id}/follow`).expect(200);
+  await ana.api('put', `/users/${ana.id}`, { isPrivate: false }).expect(200);
+  assert.deepEqual(await feed(cy, 'following'), ['ana']);
+});
+
+test('blocking hides both people from each other and ends the follows', async () => {
+  const [ana, bo, cy] = [await signUp('ana'), await signUp('bo'), await signUp('cy')];
+  for (const user of [ana, bo]) await share(user);
+  const post = await share(cy);
+  await bo.api('post', `/posts/${post._id}/comment`, { comment: 'hi' }).expect(200);
+  await ana.api('post', `/people/${bo.id}/follow`).expect(200);
+  await bo.api('post', `/people/${ana.id}/follow`).expect(200);
+
+  await ana.api('post', `/people/${bo.id}/block`).expect(200);
+  assert.equal(await Follow.countDocuments(), 0);
+  assert.deepEqual(await feed(ana), ['ana', 'cy']);
+  assert.deepEqual(await feed(bo), ['bo', 'cy']);
+  assert.deepEqual((await ana.api('get', `/posts/${post._id}/comments`).expect(200)).body, []);
+  assert.deepEqual((await ana.api('get', `/posts?userId=${cy.id}`).expect(200)).body[0].comments, []);
+  await bo.api('get', `/people/${ana.id}`).expect(404);
+  await bo.api('post', `/people/${ana.id}/follow`).expect(404);
+  assert.deepEqual((await bo.api('get', '/people?q=ana').expect(200)).body, []);
+  await ana.api('post', `/people/${bo.id}/follow`).expect(400);
+
+  assert.deepEqual((await ana.api('get', '/people/blocked').expect(200)).body.map((p) => p.username), ['bo']);
+  await ana.api('delete', `/people/${bo.id}/block`).expect(200);
+  assert.deepEqual(await feed(bo), ['ana', 'bo', 'cy']);
+});
+
+test('people search matches names and usernames, safely', async () => {
+  const [ana, bo] = [await signUp('ana'), await signUp('bo.b')];
+  await bo.api('put', `/users/${bo.id}`, { firstName: 'Mika', lastName: 'Sample' }).expect(200);
+  const find = async (q) => (await ana.api('get', `/people?q=${encodeURIComponent(q)}`).expect(200)).body.map((p) => p.username);
+  for (const q of ['BO', '@bo.', 'mik', 'mika sam']) assert.deepEqual(await find(q), ['bo.b'], q);
+  for (const q of ['', 'b', '.*', 'bo-b', 'ana', 'example.com']) assert.deepEqual(await find(q), [], q);
+
+  await ana.api('post', `/people/${bo.id}/follow`).expect(200);
+  await bo.api('delete', `/users/${bo.id}`).expect(200);
+  assert.equal(await Follow.countDocuments(), 0);
+});
+
+test('friends-only posts reach friends and nobody else', async () => {
+  const [ana, bo, cy] = [await signUp('ana'), await signUp('bo'), await signUp('cy')];
+  const task = await makeTask(ana);
+  await ana.api('put', `/tasks/${task._id}`, { status: 'completed', setPublic: true, audience: 'friends' }).expect(200);
+  await cy.api('post', `/people/${ana.id}/follow`).expect(200);
+  await bo.api('post', `/people/${ana.id}/follow`).expect(200);
+  await ana.api('post', `/people/${bo.id}/follow`).expect(200);
+
+  const post = (await ana.api('get', `/posts?userId=${ana.id}`).expect(200)).body[0];
+  assert.deepEqual(await feed(ana), ['ana']);
+  assert.deepEqual(await feed(bo), ['ana']);
+  assert.deepEqual(await feed(bo, 'friends'), ['ana']);
+  // cy follows ana, but ana doesn't follow back
+  assert.deepEqual(await feed(cy), []);
+  assert.deepEqual(await feed(cy, 'following'), []);
+  assert.deepEqual((await cy.api('get', `/posts?userId=${ana.id}`).expect(200)).body, []);
+  assert.equal((await cy.api('get', `/people/${ana.id}`).expect(200)).body.counts.posts, 0);
+  assert.equal((await bo.api('get', `/people/${ana.id}`).expect(200)).body.counts.posts, 1);
+  await cy.api('get', `/posts/${post._id}/comments`).expect(404);
+  await cy.api('post', `/posts/${post._id}/like`).expect(404);
+  await bo.api('post', `/posts/${post._id}/like`).expect(200);
+
+  await cy.api('put', `/posts/${post._id}`, { audience: 'everyone' }).expect(404);
+  await ana.api('put', `/posts/${post._id}`, { audience: 'nobody' }).expect(400);
+  await ana.api('put', `/posts/${post._id}`, { audience: 'everyone' }).expect(200);
+  assert.deepEqual(await feed(cy), ['ana']);
+  // The entry remembers it, so later edits keep it
+  await ana.api('put', `/tasks/${task._id}`, { taskTitle: 'New' }).expect(200);
+  assert.equal((await Post.findOne()).audience, 'everyone');
+
+  // Posts from before audiences existed are for everyone
+  await Post.updateMany({}, { $unset: { audience: 1 } });
+  assert.deepEqual(await feed(cy), ['ana']);
+
+  await cy.api('delete', `/posts/${post._id}`).expect(404);
+  await ana.api('delete', `/posts/${post._id}`).expect(200);
+  assert.equal((await Task.findById(task._id)).setPublic, false);
+});
+
+test('one post can hold several finished tasks and follows their changes', async () => {
+  const [ana, bo] = [await signUp('ana'), await signUp('bo')];
+  const done = async (user, fields) => {
+    const task = await makeTask(user);
+    return (await user.api('put', `/tasks/${task._id}`, { status: 'completed', ...fields }).expect(200)).body;
+  };
+  const run = await done(ana, { taskTitle: 'Run', images: ['a.jpg'] });
+  const cook = await done(ana, { taskTitle: 'Cook', category: 'house', images: ['b.jpg', 'c.jpg'] });
+  const pending = await makeTask(ana);
+  const theirs = await done(bo, {});
+
+  const create = (taskIds, more) => ana.api('post', '/posts/group', { taskIds, ...more });
+  for (const ids of [[], 'x', [{ $ne: 1 }], [pending._id], [theirs._id], [run._id, theirs._id]]) await create(ids).expect(400);
+  await create([run._id], { caption: 'x'.repeat(1001) }).expect(400);
+  await create([run._id], { audience: 'nobody' }).expect(400);
+
+  const { body: post } = await create([cook._id, run._id], { caption: ' Good day ' }).expect(201);
+  const seen = async () => (await bo.api('get', '/posts').expect(200)).body[0];
+  let shown = await seen();
+  assert.equal(shown.description, 'Good day');
+  assert.deepEqual(shown.tasks.map((t) => [t.taskTitle, t.categoryLabel]), [['Cook', 'House'], ['Run', 'Self']]);
+  assert.deepEqual(shown.images, ['b.jpg', 'c.jpg', 'a.jpg']);
+
+  // Editing or unsharing a task leaves the post up; a removed photo leaves it too
+  await ana.api('put', `/tasks/${cook._id}`, { taskTitle: 'Baked', images: ['c.jpg'], setPublic: false }).expect(200);
+  shown = await seen();
+  assert.equal(shown.tasks[0].taskTitle, 'Baked');
+  assert.equal(shown.taskTitle, 'Baked');
+  assert.deepEqual(shown.images, ['c.jpg', 'a.jpg']);
+
+  await bo.api('put', `/posts/${post._id}`, { caption: 'hacked' }).expect(404);
+  await ana.api('put', `/posts/${post._id}`, { taskIds: [run._id, cook._id], caption: 'Hi', audience: 'friends' }).expect(200);
+  assert.equal(await seen(), undefined);
+  await ana.api('put', `/posts/${post._id}`, { audience: 'everyone' }).expect(200);
+  shown = await seen();
+  assert.deepEqual([shown.description, shown.taskTitle, shown.tasks.length], ['Hi', 'Run', 2]);
+
+  await ana.api('delete', `/tasks/${run._id}`).expect(200);
+  assert.deepEqual((await seen()).tasks.map((t) => t.taskTitle), ['Baked']);
+  await ana.api('delete', `/tasks/${cook._id}`).expect(200);
+  assert.equal(await Post.countDocuments(), 0);
 });
 
 test('bio has a limit, and renaming updates old posts and comments', async () => {

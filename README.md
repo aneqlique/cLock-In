@@ -73,7 +73,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 ### 🕒 The 24-hour Clock
 - **Visual day planner.** Every task is a colored arc on a 24-hour dial, marked with its title or category icon.
 - **A clock with a face.** The cLock-In creature lives in the middle of the dial, and the hands on its nose show the real time. It's sand by day, blue in the evening and dark at night, and turns green when everything is done. Prefer it plain? Switch to the **classic** dial.
-- **"Right now" card.** Shows the current task, the time left and a **Mark done** button, or your free time and what's next.
+- **"Right now" card.** Shows the current task, the time left, a **Mark done** button and a camera button to **add photos while you're at it**, or your free time and what's next.
 - **Tap an arc to edit it.** The dial and the task list stay in sync.
 - **Daily progress.** A greeting, today's date, and a "3 of 5 done" progress bar.
 - **Smart task list.**
@@ -100,18 +100,26 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Swipeable week view** with dots on days that have entries, plus a calendar picker for any date.
 - **Search across all entries** by title, category, notes, time or date.
 - Add up to **10 photos per entry** (stored on Cloudinary), edit details, or delete. Photos are shrunk and stripped of location data before they are uploaded.
-- **One-tap "Share to feed"** from any entry.
+- **Share** any entry with everyone or just friends, or keep it to yourself.
 
 ### 💬 Feed
-- A social timeline of journal entries shared from public accounts.
+- **One post, several tasks.** Pick finished tasks and they become one post with all their photos, categories and times.
+- **Choose who sees each post:** everyone, friends or only you.
+- A social timeline of shared journal entries. Filter it by **Everyone**, **Following** or **Friends**.
 - Photo carousels with a full-screen, pinch-to-zoom viewer.
 - **Double-tap to like**, with an animated heart, and like counts.
 - **Comments**, in a sheet that opens over the feed.
 
+### 🤝 Friends
+- **Find people** by name or username, and open their profile.
+- **Follow** public accounts right away. Private accounts get a **follow request** to accept or decline.
+- When two people follow each other, they become **friends**.
+- Remove a follower, or **block** someone to hide you from each other everywhere.
+
 ### 👤 Profile & settings
-- Your profile shows your photo, name, bio, quick stats and everything you've shared.
+- Your profile shows your photo, name, bio, and quick stats, with a **Shared** tab and an **Only mine** tab for entries nobody else can see.
 - A separate **Settings** page, opened from the gear icon.
-- **Public or private account.** A private account hides its posts from everyone else.
+- **Public or private account.** Only followers you approve can see a private account's posts.
 - **Light, Dark or System theme**, applied instantly and synced to your account.
 - **12-hour or 24-hour time**, applied everywhere: dial, cards, journal, feed and time pickers.
 - **Cute or classic clock**, saved on your phone.
@@ -187,7 +195,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 │                              │                             │                              │
 │  Clock · Journal · Feed ·    │  ◀──────────────────────    │  /api/users   /api/tasks     │
 │  Profile · Settings          │                             │  /api/series  /api/posts     │
-│                              │                             │  /api/upload                 │
+│                              │                             │  /api/people  /api/upload    │
 │  React Query cache           │                             │                              │
 │  Reminders on the device     │                             │  Mongoose models:            │
 └──────────────────────────────┘                             │  User · Task · Series · Post │
@@ -203,6 +211,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
   - **User:** profile, privacy, theme, time format, notification settings and custom categories.
   - **Task:** title, day, category key, time range, status, photos, public flag and reminder.
   - **Series:** the rule behind a repeating task: its days, start and end dates, and skipped days.
+  - **Follow** and **Block:** who follows, asked to follow or blocked whom.
   - **Post:** a public copy of a shared task, plus likes and comments.
 - **Sharing:** setting a task as public creates or updates its Post, including a snapshot of the category's name, color and icon so every viewer sees it correctly.
 
@@ -296,11 +305,22 @@ All endpoints are prefixed with `/api`. 🔒 means the request needs an `Authori
 | `PUT` | `/series/:id` 🔒 | Change future days, plus the task in `taskId` |
 | `DELETE` | `/series/:id` 🔒 | Stop repeating; `?taskId=` also deletes that day's task |
 | `POST` | `/upload` 🔒 | Upload up to 10 images (multipart field `images`); returns Cloudinary URLs |
-| `GET` | `/posts` 🔒 | Get the feed, newest first; `?userId=` returns one person's posts. Private accounts are left out |
+| `GET` | `/posts` 🔒 | Get the feed, newest first; `?userId=` returns one person's posts, and `?scope=following` or `friends` narrows the feed. Posts you may not see are left out |
 | `POST` | `/posts` 🔒 | Create, update or remove a post for a task |
 | `POST` | `/posts/:postId/like` 🔒 | Like or unlike a post |
 | `POST` | `/posts/:postId/comment` 🔒 | Add a comment |
 | `GET` | `/posts/:postId/comments` 🔒 | Get a post's comments |
+| `POST` | `/posts/group` 🔒 | Post several finished tasks together (`taskIds`, `caption`, `audience`) |
+| `PUT` / `DELETE` | `/posts/:postId` 🔒 | Change who sees your post (and a group post's caption and tasks), or take it down |
+| `GET` | `/people?q=` 🔒 | Search people by name or username (2+ letters) |
+| `GET` | `/people/:id` 🔒 | A person's profile, numbers and how you relate to them |
+| `GET` | `/people/:id/followers`, `/following`, `/friends` 🔒 | Their connections, if you may see them |
+| `POST` / `DELETE` | `/people/:id/follow` 🔒 | Follow (or ask to), or unfollow (or cancel the request) |
+| `GET` | `/people/requests` 🔒 | People who asked to follow you |
+| `POST` | `/people/:id/accept` 🔒 | Accept a follow request |
+| `DELETE` | `/people/:id/follower` 🔒 | Decline a request or remove a follower |
+| `POST` / `DELETE` | `/people/:id/block` 🔒 | Block or unblock |
+| `GET` | `/people/blocked` 🔒 | People you blocked |
 
 ---
 
@@ -325,11 +345,11 @@ cLock-In/
     │   └── .env.example
     ├── backend/                  # Node.js / Express API
     │   ├── config/               # MongoDB + Cloudinary setup
-    │   ├── controllers/          # users, tasks, series, posts, uploads
+    │   ├── controllers/          # users, people, tasks, series, posts, uploads
     │   ├── middleware/           # JWT auth, rate limits, error handling
-    │   ├── models/               # User, Task, Series, Post (Mongoose)
+    │   ├── models/               # User, Follow, Block, Task, Series, Post
     │   ├── routes/
-    │   ├── services/             # posts, repeating tasks, visibility
+    │   ├── services/             # posts, repeating tasks, relations, visibility
     │   ├── test/                 # API tests
     │   ├── utils/
     │   ├── app.js
@@ -348,9 +368,10 @@ cLock-In/
 - [x] Security hardening: ownership checks, rate limiting and secure session storage
 - [x] API tests
 - [x] Rebuild in React Native with a new look
+- [x] Friends: follows, requests, feed filters and blocking
+- [x] Photos during a task, posts with several tasks, and choosing who sees each post
 
 ### Next
-- [ ] **Friends**: follow people, approve requests on private accounts, and filter the feed
 - [ ] **Songs and location** on posts
 - [ ] **Share cards** for Instagram stories, and saving to the gallery
 - [ ] **Moments**: quick photos for friends only, with streaks

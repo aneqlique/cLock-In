@@ -1,5 +1,5 @@
 import { preparePhoto } from '@/lib/photos';
-import type { Comment, Post, RepeatRule, Series, Task, TaskInput, TaskUpdate, User } from '@/lib/types';
+import type { Audience, Comment, FeedScope, Person, PersonDetails, Post, Relation, RepeatRule, Series, Task, TaskInput, TaskUpdate, User } from '@/lib/types';
 import { request } from './client';
 
 export { ApiError, errorMessage } from './client';
@@ -32,12 +32,33 @@ export const api = {
   deleteSeries: (id: string, deleteTaskId?: string) =>
     request<void>('DELETE', `/series/${id}${deleteTaskId ? `?taskId=${deleteTaskId}` : ''}`),
 
-  posts: (userId?: string) => request<Post[]>('GET', `/posts${userId ? `?userId=${userId}` : ''}`),
+  feed: (scope: FeedScope) => request<Post[]>('GET', `/posts?scope=${scope}`),
+  postsOf: (userId: string) => request<Post[]>('GET', `/posts?userId=${userId}`),
   toggleLike: (postId: string) =>
     request<{ likes: number; likedBy: string[] }>('POST', `/posts/${postId}/like`),
   comments: (postId: string) => request<Comment[]>('GET', `/posts/${postId}/comments`),
   addComment: (postId: string, comment: string) =>
     request<{ comments: Comment[] }>('POST', `/posts/${postId}/comment`, { comment }),
+
+  /** One post with several finished tasks */
+  createPost: (body: { taskIds: string[]; caption: string; audience: Audience }) => request<Post>('POST', '/posts/group', body),
+  updatePost: (id: string, body: { taskIds?: string[]; caption?: string; audience?: Audience }) => request<Post>('PUT', `/posts/${id}`, body),
+  deletePost: (id: string) => request<{ message: string }>('DELETE', `/posts/${id}`),
+
+  searchPeople: (q: string) => request<Person[]>('GET', `/people?q=${encodeURIComponent(q)}`),
+  person: (id: string) => request<PersonDetails>('GET', `/people/${id}`),
+  connections: (id: string, kind: 'friends' | 'following' | 'followers') => request<Person[]>('GET', `/people/${id}/${kind}`),
+  followRequests: () => request<Person[]>('GET', '/people/requests'),
+  blockedPeople: () => request<Person[]>('GET', '/people/blocked'),
+  /** Follows a public account, or asks to follow a private one. */
+  follow: (id: string) => request<{ relation: Relation }>('POST', `/people/${id}/follow`),
+  /** Also cancels a request. */
+  unfollow: (id: string) => request<{ relation: Relation }>('DELETE', `/people/${id}/follow`),
+  acceptRequest: (id: string) => request<{ relation: Relation }>('POST', `/people/${id}/accept`),
+  /** Also declines a request. */
+  removeFollower: (id: string) => request<{ relation: Relation }>('DELETE', `/people/${id}/follower`),
+  block: (id: string) => request<{ relation: Relation }>('POST', `/people/${id}/block`),
+  unblock: (id: string) => request<{ relation: Relation }>('DELETE', `/people/${id}/block`),
 
   /** Uploads up to 10 picked photos and returns their web URLs in order. `maxSize` is the longest side in pixels. */
   uploadImages: async (images: { uri: string }[], maxSize = 1600) => {

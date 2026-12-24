@@ -1,7 +1,7 @@
 const Series = require('../models/Series');
 const Task = require('../models/Task');
 const { occursOn, createOccurrence } = require('../services/seriesService');
-const { unpublishTask } = require('../services/postService');
+const { forgetTask } = require('../services/postService');
 const { HttpError, pick } = require('../utils/http');
 
 const TASK_FIELDS = ['taskTitle', 'category', 'timeRange', 'description', 'alarm'];
@@ -79,7 +79,7 @@ const deleteSeries = async (req, res) => {
   await series.deleteOne();
   if (task) {
     await task.deleteOne();
-    await unpublishTask(task._id);
+    await forgetTask(task._id);
   }
   await Task.updateMany({ series: series._id }, { $unset: { series: 1 } });
   res.json({ message: 'Repeat stopped' });

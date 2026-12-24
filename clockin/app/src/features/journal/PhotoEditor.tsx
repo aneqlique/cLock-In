@@ -1,18 +1,13 @@
-import * as ImagePicker from 'expo-image-picker';
 import { ScrollView, View } from 'react-native';
-import { errorMessage } from '@/api';
 import { CircleButton, Icon } from '@/components/buttons';
-import { toast } from '@/components/feedback';
 import { FieldLabel } from '@/components/fields';
 import { Photo } from '@/components/photos/Photo';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
+import { MAX_PHOTOS, pickPhotos, type NewPhoto } from './pickPhotos';
 
-export type NewPhoto = { uri: string };
-
-const MAX_PHOTOS = 10;
 const SIZE = 104;
 
 type Props = {
@@ -30,23 +25,8 @@ export function PhotoEditor({ saved, added, onChange, disabled }: Props) {
   const total = saved.length + added.length;
 
   const pick = async () => {
-    const room = MAX_PHOTOS - total;
-    if (room <= 0) return toast(`You can add up to ${MAX_PHOTOS} photos.`);
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: 'images',
-        allowsMultipleSelection: true,
-        selectionLimit: room,
-        orderedSelection: true,
-        quality: 1, // shrunk when uploading
-      });
-      if (result.canceled) return;
-      const kept = result.assets.slice(0, room); // some Android pickers ignore the limit
-      onChange(saved, [...added, ...kept.map(({ uri }) => ({ uri }))]);
-      if (kept.length < result.assets.length) toast(`Only added ${kept.length}. The limit is ${MAX_PHOTOS} photos.`);
-    } catch (e) {
-      toast(`Couldn't add photos. ${errorMessage(e)}`);
-    }
+    const picked = await pickPhotos(MAX_PHOTOS - total);
+    if (picked.length) onChange(saved, [...added, ...picked]);
   };
 
   return (

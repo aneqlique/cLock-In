@@ -24,6 +24,8 @@ const taskSchema = new mongoose.Schema({
     }
   },
   setPublic: { type: Boolean, default: false },
+  // Who sees it once it's shared
+  audience: { type: String, enum: ['everyone', 'friends'], default: 'everyone' },
   completedAt: { type: Date },
   alarm: {
     enabled: { type: Boolean, default: false },

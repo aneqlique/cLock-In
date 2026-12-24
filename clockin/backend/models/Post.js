@@ -8,9 +8,32 @@ const commentSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 });
 
+// One finished task inside a post of several, copied so the feed can show it
+const postTaskSchema = new mongoose.Schema({
+  _id: false,
+  taskId: { type: mongoose.Schema.Types.ObjectId, ref: 'Task', required: true },
+  taskTitle: { type: String, required: true },
+  category: { type: String, required: true },
+  categoryLabel: { type: String, default: '' },
+  categoryColor: { type: Number },
+  categoryIcon: { type: String, default: '' },
+  timeRange: { type: String, required: true },
+  images: [String],
+});
+
 const postSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  taskId: { type: mongoose.Schema.Types.ObjectId, ref: 'Task', required: true, index: true },
+  // The task it mirrors. Posts of several tasks list them in `tasks` instead,
+  // and the fields below describe the first one.
+  taskId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Task',
+    index: true,
+    required() { return !this.tasks?.length; },
+  },
+  tasks: [postTaskSchema],
+  // Friends follow each other. Older posts have no audience, which means everyone.
+  audience: { type: String, enum: ['everyone', 'friends'], default: 'everyone' },
   username: { type: String, required: true },
   profilePicture: { type: String, default: '' },
   taskTitle: { type: String, required: true },
@@ -27,5 +50,7 @@ const postSchema = new mongoose.Schema({
   comments: [commentSchema],
   createdAt: { type: Date, default: Date.now }
 });
+
+postSchema.index({ 'tasks.taskId': 1 });
 
 module.exports = mongoose.model('Post', postSchema);

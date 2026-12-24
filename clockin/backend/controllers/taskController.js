@@ -1,6 +1,6 @@
 const Task = require('../models/Task');
 const User = require('../models/User');
-const { publishTask, unpublishTask } = require('../services/postService');
+const { publishTask, unpublishTask, refreshInGroups, forgetTask } = require('../services/postService');
 const { createOccurrencesFor, skipDate } = require('../services/seriesService');
 const { isDateString } = require('../utils/dates');
 const { HttpError, pick } = require('../utils/http');
@@ -13,16 +13,18 @@ const EDITABLE_FIELDS = [
   'status',
   'images',
   'setPublic',
+  'audience',
   'completedAt',
   'alarm',
 ];
 
-// Keeps the feed post in step with the task's setPublic flag.
-const syncPost = async (task) => {
-  if (!task.setPublic) return unpublishTask(task._id);
+// Keeps the feed in step with the task.
+const syncPosts = async (task) => {
   const user = await User.findById(task.user);
   if (!user) throw new HttpError(404, 'User not found');
-  return publishTask(task, user);
+  await refreshInGroups(task, user);
+  if (task.setPublic) await publishTask(task, user);
+  else await unpublishTask(task._id);
 };
 
 // With ?date=YYYY-MM-DD, first creates that day's repeating tasks.
@@ -38,7 +40,7 @@ const getTask = async (req, res) => {
 
 const createTask = async (req, res) => {
   const task = await Task.create({ ...pick(req.body, [...EDITABLE_FIELDS, 'date']), user: req.user.id });
-  if (task.setPublic) await syncPost(task);
+  if (task.setPublic) await syncPosts(task);
   res.status(201).json(task);
 };
 
@@ -54,7 +56,7 @@ const updateTask = async (req, res) => {
   );
   if (!task) throw new HttpError(404, 'Task not found');
 
-  if ('setPublic' in updates) await syncPost(task);
+  await syncPosts(task);
   res.json(task);
 };
 
@@ -64,7 +66,7 @@ const deleteTask = async (req, res) => {
   // Skip the day first, so a refresh at the same moment can't bring it back
   if (task.series) await skipDate(task.series, task.date);
   await task.deleteOne();
-  await unpublishTask(task._id);
+  await forgetTask(task._id);
   res.json({ message: 'Task deleted successfully' });
 };
 

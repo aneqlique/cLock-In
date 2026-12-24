@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Button, Icon } from '@/components/buttons';
 import { Panel } from '@/components/Panel';
+import { Photo } from '@/components/photos/Photo';
+import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
 import { categoryIcon } from '@/lib/categories';
 import { formatClock, formatDuration } from '@/lib/dates';
@@ -8,7 +11,8 @@ import type { ClockTask } from '@/lib/tasks';
 import { useCategories } from '@/state/data';
 import { useUse24h } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
-import { palette, space } from '@/theme/tokens';
+import { palette, radius, space } from '@/theme/tokens';
+import { TaskPhotosSheet } from './TaskPhotosSheet';
 
 export const minutesLeft = (t: ClockTask, now: Date) => Math.max(0, Math.ceil((t.end.getTime() - now.getTime()) / 60000));
 
@@ -65,9 +69,42 @@ export function NowCard({ current, next, now, onDone }: {
           >
             <View style={{ width: `${elapsed * 100}%`, height: '100%', borderRadius: 5, backgroundColor: c.sand }} />
           </View>
-          <Button label="Mark done" icon="check" variant="secondary" onPress={() => onDone(current)} />
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <Button label="Mark done" icon="check" variant="secondary" onPress={() => onDone(current)} style={{ flex: 1 }} />
+            <PhotosButton key={current.id} task={current} />
+          </View>
         </>
       )}
     </Panel>
+  );
+}
+
+/** Adds photos while the task is still going. Shows the latest one once there are some. */
+function PhotosButton({ task }: { task: ClockTask }) {
+  const { c } = useTheme();
+  const [open, setOpen] = useState(false);
+  const images = task.raw.images ?? [];
+  return (
+    <>
+      <Tap
+        haptic
+        scaleTo={0.9}
+        accessibilityLabel={images.length ? `Photos, ${images.length} added` : 'Add photos'}
+        onPress={() => setOpen(true)}
+        style={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: c.sand }}
+      >
+        {images.length ? (
+          <Photo uri={images[images.length - 1]} style={{ width: 56, height: 56, borderRadius: 28 }} />
+        ) : (
+          <Icon name="add-a-photo" size={22} color={c.onSand} />
+        )}
+        {images.length > 0 && (
+          <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: c.sand }}>
+            <Text variant="tiny" color={c.onSand}>{images.length}</Text>
+          </View>
+        )}
+      </Tap>
+      <TaskPhotosSheet task={task.raw} visible={open} onClose={() => setOpen(false)} />
+    </>
   );
 }

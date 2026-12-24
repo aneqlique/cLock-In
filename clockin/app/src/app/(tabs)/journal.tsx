@@ -7,7 +7,7 @@ import { Field, PickerSheet } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { HeaderPanel, Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
-import { JournalCard } from '@/features/journal/JournalCard';
+import { Columns, EntryGrid } from '@/features/journal/EntryGrid';
 import { JournalEntrySheet } from '@/features/journal/JournalEntrySheet';
 import { matchesSearch } from '@/features/journal/search';
 import { WeekStrip } from '@/features/journal/WeekStrip';
@@ -96,7 +96,7 @@ export default function JournalScreen() {
         ) : error && !data ? (
           <EmptyState icon="cloud-off" title="Couldn't load your journal" message={errorMessage(error)} actionLabel="Try again" onAction={() => refetch()} />
         ) : shown.length ? (
-          <Masonry tasks={shown} onOpen={setOpen} />
+          <EntryGrid tasks={shown} onOpen={setOpen} />
         ) : searching ? (
           <EmptyState icon="search-off" title="No matches" message="Try a different word, category or date (e.g. 10/27/2026)." />
         ) : picked ? (
@@ -110,17 +110,3 @@ export default function JournalScreen() {
     </>
   );
 }
-
-function Masonry({ tasks, onOpen }: { tasks: Task[]; onOpen: (task: Task) => void }) {
-  const card = (t: Task) => <JournalCard key={t._id} task={t} onPress={() => onOpen(t)} />;
-  return (
-    <Columns left={tasks.filter((_, i) => i % 2 === 0).map(card)} right={tasks.filter((_, i) => i % 2 === 1).map(card)} />
-  );
-}
-
-const Columns = ({ left, right }: { left: React.ReactNode[]; right: React.ReactNode[] }) => (
-  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.xs }}>
-    <View style={{ flex: 1, gap: space.xs }}>{left}</View>
-    <View style={{ flex: 1, gap: space.xs }}>{right}</View>
-  </View>
-);

@@ -64,6 +64,10 @@ function Navigator() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="categories" />
+          <Stack.Screen name="people" />
+          <Stack.Screen name="blocked" />
+          <Stack.Screen name="user/[id]" />
+          <Stack.Screen name="connections/[id]" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" />
