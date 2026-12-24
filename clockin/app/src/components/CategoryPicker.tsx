@@ -7,7 +7,7 @@ import { Chip, ChipRow } from './buttons';
 
 /** Row of category chips, ending in "New", which adds a category and selects it. */
 export function CategoryPicker({ selected, onSelect }: { selected: string; onSelect: (key: string) => void }) {
-  const { tint } = useTheme();
+  const { tint, onTint } = useTheme();
   const { categories } = useCategories();
   const [adding, setAdding] = useState(false);
   return (
@@ -19,6 +19,7 @@ export function CategoryPicker({ selected, onSelect }: { selected: string; onSel
             label={cat.name}
             icon={categoryIcon(cat.icon)}
             color={tint(cat.color)}
+            selectedTextColor={onTint(cat.color)}
             selected={cat.key === selected}
             onPress={() => onSelect(cat.key)}
           />

@@ -13,7 +13,7 @@ import type { Category } from '@/lib/types';
 import { useCategories } from '@/state/data';
 import { useSession } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
-import { space } from '@/theme/tokens';
+import { space, TINT_NAMES } from '@/theme/tokens';
 
 type Props = {
   visible: boolean;
@@ -27,7 +27,7 @@ type Props = {
 
 /** Add or edit a category. Inside another sheet, render it in that sheet's children. */
 export function CategoryEditor({ visible, onClose, existing, onSaved, children }: Props) {
-  const { c, tint } = useTheme();
+  const { c, tint, onTint } = useTheme();
   const { categories } = useCategories();
   const { updateUser } = useSession();
   const initial = () => ({
@@ -107,17 +107,17 @@ export function CategoryEditor({ visible, onClose, existing, onSaved, children }
         <FieldLabel>Color</FieldLabel>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
           {Array.from({ length: TINT_COUNT }, (_, i) => {
-            const on = draft.color === i;
+            const on = draft.color % TINT_COUNT === i;
             return (
               <Tap
                 key={i}
                 haptic
-                accessibilityLabel={`Color ${i + 1}`}
+                accessibilityLabel={TINT_NAMES[i]}
                 accessibilityState={{ selected: on }}
                 onPress={() => change({ color: i })}
                 style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tint(i), borderWidth: 3, borderColor: on ? c.text : 'transparent', alignItems: 'center', justifyContent: 'center' }}
               >
-                {on && <Icon name="check" size={20} color={c.onSand} />}
+                {on && <Icon name="check" size={20} color={onTint(i)} />}
               </Tap>
             );
           })}
@@ -137,7 +137,7 @@ export function CategoryEditor({ visible, onClose, existing, onSaved, children }
                 onPress={() => change({ icon: key })}
                 style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: on ? tint(draft.color) : c.circle, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Icon name={icon} size={22} color={on ? c.onSand : c.textMuted} />
+                <Icon name={icon} size={22} color={on ? onTint(draft.color) : c.textMuted} />
               </Tap>
             );
           })}

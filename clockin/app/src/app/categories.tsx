@@ -18,7 +18,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 
 export default function CategoriesScreen() {
-  const { c, tint } = useTheme();
+  const { tint, onTint } = useTheme();
   const router = useRouter();
   const { categories } = useCategories();
   const { updateUser } = useSession();
@@ -78,7 +78,7 @@ export default function CategoriesScreen() {
                 style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.lg }}
               >
                 <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tint(category.color), alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name={categoryIcon(category.icon)} size={21} color={c.onSand} />
+                  <Icon name={categoryIcon(category.icon)} size={21} color={onTint(category.color)} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text variant="subtitle" numberOfLines={1}>{category.name}</Text>

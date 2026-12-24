@@ -99,7 +99,7 @@ export function Button({
 
 /** Pill filter. The selected one is sand by default, or accent. */
 export function Chip({
-  label, selected, onPress, icon, count, tone = 'sand', color, textColor,
+  label, selected, onPress, icon, count, tone = 'sand', color, textColor, selectedTextColor,
 }: {
   label: string;
   selected?: boolean;
@@ -111,10 +111,12 @@ export function Chip({
   /** Overrides the selected fill, e.g. a category tint */
   color?: string;
   textColor?: string;
+  /** Text on `color` while selected */
+  selectedTextColor?: string;
 }) {
   const { c } = useTheme();
   const bg = selected ? (color ?? (tone === 'sand' ? c.sand : c.accent)) : c.circle;
-  const fg = selected ? (color || tone === 'sand' ? c.onSand : c.onAccent) : (textColor ?? c.text);
+  const fg = selected ? (selectedTextColor ?? (color || tone === 'sand' ? c.onSand : c.onAccent)) : (textColor ?? c.text);
   return (
     <Tap haptic accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress}>
       <View
