@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Button, Icon } from '@/components/buttons';
+import { Button, CircleButton, Icon } from '@/components/buttons';
 import { Panel } from '@/components/Panel';
 import { Photo } from '@/components/photos/Photo';
 import { Tap } from '@/components/Tap';
@@ -11,23 +11,28 @@ import type { ClockTask } from '@/lib/tasks';
 import { useCategories } from '@/state/data';
 import { useUse24h } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
-import { palette, radius, space } from '@/theme/tokens';
+import { tintOn, radius, space } from '@/theme/tokens';
+import { ShareMomentSheet } from '@/features/moments/ShareMomentSheet';
 import { TaskPhotosSheet } from './TaskPhotosSheet';
 
 export const minutesLeft = (t: ClockTask, now: Date) => Math.max(0, Math.ceil((t.end.getTime() - now.getTime()) / 60000));
 
 /** The solid card: what's happening right now, or what comes next. */
-export function NowCard({ current, next, now, onDone }: {
+export function NowCard({ current, next, now, onDone, onPhotos }: {
   current: ClockTask | null;
   next: ClockTask | null;
   now: Date;
   onDone: (task: ClockTask) => void;
+  /** The photos sheet opened or closed */
+  onPhotos: (open: boolean) => void;
 }) {
-  const { c, tint } = useTheme();
+  const { c, dark } = useTheme();
   const { byKey } = useCategories();
   const use24h = useUse24h();
   const shown = current ?? next;
   const category = shown && byKey(shown.category);
+  // The card is dark in light mode and the other way around
+  const circle = category ? tintOn(!dark, category.color) : { fill: c.sand, on: c.onSand };
   const elapsed = current ? Math.min(1, (now.getTime() - current.start.getTime()) / (current.duration * 60000)) : 0;
 
   return (
@@ -36,10 +41,10 @@ export function NowCard({ current, next, now, onDone }: {
         <View
           style={{
             width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center',
-            backgroundColor: category ? tint(category.color) : c.sand,
+            backgroundColor: circle.fill,
           }}
         >
-          <Icon name={category ? categoryIcon(category.icon) : 'wb-sunny'} size={24} color={palette.ink} />
+          <Icon name={category ? categoryIcon(category.icon) : 'wb-sunny'} size={24} color={circle.on} />
         </View>
         <View style={{ flex: 1 }}>
           <Text variant="small" color={c.onAccentMuted}>{current ? 'Right now' : 'Free time'}</Text>
@@ -71,7 +76,8 @@ export function NowCard({ current, next, now, onDone }: {
           </View>
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             <Button label="Mark done" icon="check" variant="secondary" onPress={() => onDone(current)} style={{ flex: 1 }} />
-            <PhotosButton key={current.id} task={current} />
+            <PhotosButton key={current.id} task={current} onOpen={onPhotos} />
+            <MomentButton key={`moment-${current.id}`} task={current} onOpen={onPhotos} />
           </View>
         </>
       )}
@@ -79,10 +85,33 @@ export function NowCard({ current, next, now, onDone }: {
   );
 }
 
-/** Adds photos while the task is still going. Shows the latest one once there are some. */
-function PhotosButton({ task }: { task: ClockTask }) {
+/** A sheet's open state, also told to the page. The task can end while it's open. */
+function useOpen(onOpen: (open: boolean) => void) {
+  const [open, setShown] = useState(false);
+  useEffect(() => () => onOpen(false), [onOpen]);
+  const setOpen = (next: boolean) => {
+    setShown(next);
+    onOpen(next);
+  };
+  return [open, setOpen] as const;
+}
+
+/** Shows friends what you're doing right now. */
+function MomentButton({ task, onOpen }: { task: ClockTask; onOpen: (open: boolean) => void }) {
   const { c } = useTheme();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpen(onOpen);
+  return (
+    <>
+      <CircleButton size={56} icon="send" label="Share a moment with friends" color={`${c.onAccent}26`} iconColor={c.onAccent} onPress={() => setOpen(true)} />
+      <ShareMomentSheet task={task.raw} visible={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+/** Adds photos while the task is still going. Shows the latest one once there are some. */
+function PhotosButton({ task, onOpen }: { task: ClockTask; onOpen: (open: boolean) => void }) {
+  const { c } = useTheme();
+  const [open, setOpen] = useOpen(onOpen);
   const images = task.raw.images ?? [];
   return (
     <>
