@@ -1,9 +1,10 @@
 import { placeNames } from '@/features/social/places';
 import { partStart, toSongs } from '@/features/social/songs';
+import { clockTimeline, latestMoment, todoTimeline } from '@/widgets/data';
 import { dateKey, formatDuration, formatRange, parseDateKey } from '../dates';
 import { planReminders } from '../reminders';
 import { hasEnded, occursOn, repeatLabel, seriesOverlaps } from '../series';
-import { coversMinute, findOverlap, isOnClock, toClockTask } from '../tasks';
+import { coversMinute, findOverlap, isOnClock, overdueTasks, toClockTask } from '../tasks';
 import type { Series, Task } from '../types';
 
 // 2026-01-05 is a Monday.
@@ -89,9 +90,20 @@ test('reminders cover open tasks and coming repeat days, without doubles', () =>
   const today = (status: Task['status']) => task({ status, series: 's1', alarm: { enabled: true, minutesBefore: 10 } });
   const open = planReminders([today('pending')], [series()], now, 7);
   expect(open[0].at).toEqual(new Date(2026, 0, 5, 9, 50));
-  expect(open).toHaveLength(6); // today + Tue–Fri + next Monday
-  expect(planReminders([today('completed')], [series()], now, 7)).toHaveLength(5);
+  expect(open[1]).toEqual({ title: 'Read', minutesBefore: 0, at: new Date(2026, 0, 5, 10) }); // the check-in
+  expect(open).toHaveLength(12); // two each: today + Tue–Fri + next Monday
+  expect(planReminders([today('completed')], [series()], now, 7)).toHaveLength(10);
+  expect(planReminders([task()], [], now)).toHaveLength(1); // no reminder set, only the check-in
   expect(planReminders([], [series()], now, 365)).toHaveLength(60);
+});
+
+test('overdue tasks are unfinished ones from today or yesterday', () => {
+  const at = (h: number, day = 5) => overdueTasks([task()], new Date(2026, 0, day, h)).length;
+  expect(at(9)).toBe(0); // still going
+  expect(at(10)).toBe(1);
+  expect(at(23, 6)).toBe(1);
+  expect(at(8, 7)).toBe(0); // too long ago
+  expect(overdueTasks([task({ status: 'completed' })], new Date(2026, 0, 5, 12))).toHaveLength(0);
 });
 
 test('place names leave out street addresses', () => {
@@ -114,4 +126,29 @@ test('a song part stays inside the preview', () => {
   expect(partStart(12.34, 10)).toBe(12.3);
   expect(partStart(28, 10)).toBe(20);
   expect(partStart(5, 30)).toBe(0);
+});
+
+test('the to-do widget changes by itself when tasks start, end and the day is over', () => {
+  const list = todoTimeline([task(), task({ _id: 't2', taskTitle: 'Run', timeRange: '07:00-07:30', status: 'completed' })], new Date(2026, 0, 5, 8), true);
+  expect(list.map((e) => e.date)).toEqual([new Date(2026, 0, 5, 8), new Date(2026, 0, 5, 9), new Date(2026, 0, 5, 10), new Date(2026, 0, 6)]);
+  expect(list[0].props).toMatchObject({ done: 1, total: 2, items: [{ title: 'Read', time: '09:00', now: false }, { title: 'Run', done: true }] });
+  expect(list.map((e) => e.props.items[0]?.now)).toEqual([false, true, false, undefined]);
+});
+
+test('the clock widget moves its hand for a day and drops old tasks at midnight', () => {
+  const list = clockTimeline({ face: 'today', tinted: 't' }, { face: 'empty', tinted: 'e' }, new Date(2026, 0, 5, 23, 47));
+  expect(list.slice(0, 3).map((e) => e.props)).toEqual([
+    { face: 'today', tinted: 't', minute: 1410 },
+    { face: 'empty', tinted: 'e', minute: 0 },
+    { face: 'empty', tinted: 'e', minute: 30 },
+  ]);
+  expect(list[list.length - 1].props.minute).toBe(-1);
+});
+
+test('the moment widget shows the newest one from a friend', () => {
+  const person = (_id: string, createdAt?: string) =>
+    ({ user: { _id, username: _id }, streak: 0, moments: createdAt ? [{ _id: `m-${_id}`, createdAt }] : [] }) as never;
+  const people = [person('me', '2026-01-05T09:00:00Z'), person('a', '2026-01-05T07:00:00Z'), person('b', '2026-01-05T08:00:00Z'), person('c')];
+  expect(latestMoment(people, 'me')?.moment._id).toBe('m-b');
+  expect(latestMoment([person('me', '2026-01-05T09:00:00Z')], 'me')).toBeNull();
 });

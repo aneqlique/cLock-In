@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { api, errorMessage } from '@/api';
@@ -11,17 +11,19 @@ import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
 import { Dial } from '@/features/clock/Dial';
 import { NowCard } from '@/features/clock/NowCard';
+import { OverdueSheet } from '@/features/clock/OverdueSheet';
 import { ScopeSheet } from '@/features/clock/ScopeSheet';
 import { TaskCard } from '@/features/clock/TaskCard';
 import { TaskSheet } from '@/features/clock/TaskSheet';
 import { useHiddenTasks } from '@/features/clock/useHiddenTasks';
+import { useOverdue } from '@/features/clock/useOverdue';
 import { JournalEntrySheet } from '@/features/journal/JournalEntrySheet';
-import { formatDay, greeting } from '@/lib/dates';
+import { formatClock, formatDay, greeting, isSameDay } from '@/lib/dates';
 import { isActiveAt, isOnClock, sortForClock, type ClockTask } from '@/lib/tasks';
 import type { Task } from '@/lib/types';
 import { setClockStyle, useClockStyle } from '@/state/clockStyle';
 import { useCategories, useClockTasks, useNow, usePatchTask, useRefreshTasks, useSeries } from '@/state/data';
-import { useUser } from '@/state/session';
+import { useUse24h, useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 
@@ -51,6 +53,12 @@ export default function ClockScreen() {
   const current = visible.find((t) => isActiveAt(t, now)) ?? null;
   const next =
     visible.filter((t) => !t.done && t.start > now).sort((a, b) => a.start.getTime() - b.start.getTime())[0] ?? null;
+  // Only asks while the Clock itself is in view: iOS can't open a sheet over another one
+  const focused = useIsFocused();
+  const use24h = useUse24h();
+  const { overdue, markAsked } = useOverdue(user._id, clockTasks, now);
+  const [addingPhotos, setAddingPhotos] = useState(false);
+  const asking = focused && overdue.length > 0 && !editor.open && !deleting && !journalTask && !addingPhotos;
   const loadFailed = isError && !clockTasks.length;
 
   const openEditor = async (task: ClockTask | null) => {
@@ -69,15 +77,29 @@ export default function ClockScreen() {
   };
 
   const toggle = async (task: ClockTask) => {
+    if (!task.done && task.start > new Date()) {
+      const starts = `${isSameDay(task.start, new Date()) ? '' : `${formatDay(task.start)}, `}${formatClock(task.start, use24h)}`;
+      const early = await confirm({
+        title: 'Already done?',
+        message: `"${task.title}" doesn't start until ${starts}. Mark it as done now?`,
+        confirmLabel: 'Mark done',
+      });
+      if (!early) return;
+    }
+    return finish(task);
+  };
+
+  /** With `at`, the answer to an overdue check-in: another sheet is open, so no journal shortcut. */
+  const finish = async (task: ClockTask, at?: Date) => {
     const change = task.done
       ? ({ status: 'pending' } as const)
-      : ({ status: 'completed', completedAt: new Date().toISOString() } as const);
+      : ({ status: 'completed', completedAt: (at ?? new Date()).toISOString() } as const);
     patchTask(task.id, change);
     try {
       const updated = await api.updateTask(task.id, change);
       refresh().catch(() => {});
       if (!task.done) {
-        toast(`Nice! "${task.title}" is done.`, { label: 'Add to journal', onPress: () => setJournalTask(updated) });
+        toast(`Nice! "${task.title}" is done.`, at ? undefined : { label: 'Add to journal', onPress: () => setJournalTask(updated) });
       }
     } catch (e) {
       patchTask(task.id, { status: task.raw.status, completedAt: task.raw.completedAt });
@@ -142,7 +164,7 @@ export default function ClockScreen() {
           <Legend tasks={visible} />
         </Panel>
 
-        <NowCard current={current} next={next} now={now} onDone={toggle} />
+        <NowCard current={current} next={next} now={now} onDone={toggle} onPhotos={setAddingPhotos} />
 
         <View style={{ flexDirection: 'row', gap: space.xs }}>
           <Tap
@@ -234,6 +256,16 @@ export default function ClockScreen() {
           setDeleting(null);
           if (deleting) remove(deleting, andFuture);
         }}
+      />
+      <OverdueSheet
+        visible={asking}
+        tasks={overdue}
+        now={now}
+        // It belongs to the day it was planned for, even when you answer the next morning
+        onDone={(t) => void finish(t, t.end)}
+        onSkip={(t) => markAsked([t])}
+        onClose={() => markAsked(overdue)}
+        onAllowed={() => void refresh()}
       />
       <JournalEntrySheet task={journalTask} startEditing onClose={() => setJournalTask(null)} />
     </>

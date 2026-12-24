@@ -26,6 +26,10 @@ export async function requestReminderPermission(): Promise<boolean> {
   }
 }
 
+/** True when the system prompt hasn't been answered yet. */
+export const canAskForReminders = () =>
+  Notifications.getPermissionsAsync().then((p) => !p.granted && p.canAskAgain, () => false);
+
 const ensureChannel = () =>
   Notifications.setNotificationChannelAsync(CHANNEL, {
     name: 'Task reminders',
@@ -50,8 +54,8 @@ export const syncReminders = (tasks: ClockTask[], series: Series[], settings?: N
     for (const r of planned) {
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: r.title,
-          body: `${r.minutesBefore === 60 ? '1 hour' : `${r.minutesBefore} minutes`} left on the clock`,
+          title: r.minutesBefore ? r.title : `Did you finish "${r.title}"?`,
+          body: r.minutesBefore ? `${r.minutesBefore === 60 ? '1 hour' : `${r.minutesBefore} minutes`} left on the clock` : 'Its time is up. Tap to mark it done.',
           sound: 'default',
         },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },

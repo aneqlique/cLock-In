@@ -45,6 +45,12 @@ export function toClockTask(task: Task): ClockTask | null {
   };
 }
 
+/** Unfinished tasks from today or yesterday whose time is over, oldest first. */
+export const overdueTasks = (tasks: ClockTask[], now: Date) =>
+  tasks
+    .filter((t) => !t.done && t.end <= now && t.start >= addDays(now, -1))
+    .sort((a, b) => a.end.getTime() - b.end.getTime());
+
 export const isActiveAt = (t: ClockTask, now: Date) => !t.done && now >= t.start && now < t.end;
 
 /** Tasks leave the clock at midnight, except overnight ones, which stay until they end. */
