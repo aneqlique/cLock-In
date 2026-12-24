@@ -7,6 +7,7 @@ import { ErrorNote, Row } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { Sheet } from '@/components/Sheet';
 import type { Post } from '@/lib/types';
+import { useRefreshTasks } from '@/state/data';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 import { PlaceSheet } from './PlaceSheet';
@@ -18,9 +19,15 @@ import { SongSheet } from './SongSheet';
 
 const DRAFT = 'draft';
 
-export const extrasOf = (post?: Post): PostExtras => ({ song: post?.song ?? null, place: post?.place ?? null });
+export const extrasOf = (from?: Partial<PostExtras>): PostExtras => ({ song: from?.song ?? null, place: from?.place ?? null });
 
-/** Adds a song and a place to a post. */
+/** Only the ones that changed. */
+export const changedExtras = (before: PostExtras, after: PostExtras): Partial<PostExtras> => ({
+  ...(JSON.stringify(before.song) !== JSON.stringify(after.song) && { song: after.song }),
+  ...(before.place !== after.place && { place: after.place }),
+});
+
+/** Adds a song and a place to a post or Journal entry. */
 export function ExtrasPanel({ value, onChange }: { value: PostExtras; onChange: (value: PostExtras) => void }) {
   const { c } = useTheme();
   const [open, setOpen] = useState<'song' | 'place' | null>(null);
@@ -57,6 +64,7 @@ export function ExtrasSheet({ post, onClose }: { post: Post | null; onClose: () 
 function Extras({ post, onClose }: { post: Post; onClose: () => void }) {
   useEffect(() => stopSong(), []); // the post behind the sheet may be playing
   const patch = usePatchPost();
+  const refresh = useRefreshTasks();
   const [value, setValue] = useState(() => extrasOf(post));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,8 +82,9 @@ function Extras({ post, onClose }: { post: Post; onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const { song, place } = await api.updatePost(post._id, value);
+      const { song, place } = await api.updatePost(post._id, changedExtras(extrasOf(post), value));
       patch(post._id, { song, place });
+      refresh().catch(() => {}); // the Journal entry changed too
       stopSong();
       toast('Post updated');
       onClose();

@@ -2,30 +2,38 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { api, errorMessage } from '@/api';
-import { Button, Icon } from '@/components/buttons';
+import { Button, Chip, ChipRow, Icon } from '@/components/buttons';
 import { confirm, EmptyState, toast } from '@/components/feedback';
-import { ErrorNote, Field, FieldLabel } from '@/components/fields';
+import { ErrorNote, Field, FieldLabel, PickerSheet } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { Photo } from '@/components/photos/Photo';
 import { Sheet } from '@/components/Sheet';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
-import { matchesSearch } from '@/features/journal/search';
 import { categoryIcon } from '@/lib/categories';
-import { formatDay } from '@/lib/dates';
+import { addDays, dateKey, formatDay, parseDateKey } from '@/lib/dates';
 import { entryDate } from '@/lib/tasks';
 import type { Audience, Post, Task } from '@/lib/types';
 import { useCategories, useTasks } from '@/state/data';
 import { useTheme } from '@/theme/ThemeProvider';
-import { palette, radius, space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 import { AudiencePicker } from './audience';
 import { ExtrasPanel, extrasOf } from './extras';
 import { stopSong } from './player';
 
 const MAX_TASKS = 10;
-const PAGE = 20;
+/** Days offered as chips. Older ones are in the calendar. */
+const RECENT_DAYS = 7;
 
-/** Makes one post from several finished tasks, or edits one. */
+const dayOf = (task: Task) => dateKey(entryDate(task) ?? new Date());
+const dayName = (key: string) => {
+  const now = new Date();
+  if (key === dateKey(now)) return 'Today';
+  if (key === dateKey(addDays(now, -1))) return 'Yesterday';
+  return formatDay(parseDateKey(key) ?? now);
+};
+
+/** Makes one post from several tasks finished on the same day, or edits one. */
 export function ComposeSheet({ visible, post, onClose }: { visible: boolean; post?: Post; onClose: () => void }) {
   return visible ? <Compose post={post} onClose={onClose} /> : null;
 }
@@ -34,13 +42,12 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
   useEffect(() => stopSong(), []); // a post behind the sheet may be playing
   const queries = useQueryClient();
   const { data } = useTasks();
-  const { byKey } = useCategories();
   const [picked, setPicked] = useState<string[]>(() => post?.tasks?.map((t) => t.taskId) ?? []);
   const [caption, setCaption] = useState(post?.description ?? '');
   const [audience, setAudience] = useState<Audience>(post?.audience ?? 'everyone');
   const [extras, setExtras] = useState(() => extrasOf(post));
-  const [search, setSearch] = useState('');
-  const [limit, setLimit] = useState(PAGE);
+  const [chosenDay, setChosenDay] = useState<string | null>(null);
+  const [calendar, setCalendar] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,7 +58,13 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
         .sort((a, b) => (entryDate(b)?.getTime() ?? 0) - (entryDate(a)?.getTime() ?? 0)),
     [data]
   );
-  const matches = search.trim() ? finished.filter((t) => matchesSearch(t, byKey(t.category), search)) : finished;
+  const days = useMemo(() => [...new Set(finished.map(dayOf))], [finished]);
+  const firstPicked = finished.find((t) => t._id === picked[0]);
+  const day = chosenDay ?? (firstPicked ? dayOf(firstPicked) : days[0]) ?? dateKey(new Date());
+  const recent = days.slice(0, RECENT_DAYS);
+  const chips = recent.includes(day) ? recent : [...recent, day];
+  // Older posts may mix days, so what's picked always shows
+  const shown = finished.filter((t) => dayOf(t) === day || picked.includes(t._id));
   const photos = finished.filter((t) => picked.includes(t._id)).reduce((n, t) => n + (t.images?.length ?? 0), 0);
 
   const toggle = (id: string) => {
@@ -59,6 +72,21 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
     if (picked.includes(id)) return setPicked(picked.filter((p) => p !== id));
     if (picked.length >= MAX_TASKS) return toast(`A post can have up to ${MAX_TASKS} tasks.`);
     setPicked([...picked, id]);
+  };
+
+  const changeDay = async (next: string) => {
+    if (next === day) return;
+    if (picked.length) {
+      const ok = await confirm({
+        title: `Switch to ${dayName(next)}?`,
+        message: 'A post can only have tasks from one day, so the ones you picked will be unselected.',
+        confirmLabel: 'Switch',
+      });
+      if (!ok) return;
+      setPicked([]);
+    }
+    setError(null);
+    setChosenDay(next);
   };
 
   const close = async () => {
@@ -78,9 +106,11 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const body = { taskIds: picked, caption: caption.trim(), audience, ...extras };
-      if (post) await api.updatePost(post._id, body);
-      else await api.createPost(body);
+      const body = { caption: caption.trim(), audience, ...extras };
+      const tasks = { taskIds: picked, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+      const sameTasks = picked.join() === post?.tasks?.map((t) => t.taskId).join();
+      if (post) await api.updatePost(post._id, sameTasks ? body : { ...body, ...tasks });
+      else await api.createPost({ ...body, ...tasks });
       queries.invalidateQueries({ queryKey: ['posts'] });
       queries.invalidateQueries({ queryKey: ['people', 'one'] });
       toast(post ? 'Post updated' : 'Posted');
@@ -112,29 +142,40 @@ function Compose({ post, onClose }: { post?: Post; onClose: () => void }) {
       <Panel style={{ gap: space.md }}>
         <View>
           <Text variant="title" accessibilityRole="header">Tasks</Text>
-          <Text variant="small" muted>{picked.length ? count : `Pick up to ${MAX_TASKS}. Their photos and categories come along.`}</Text>
+          <Text variant="small" muted>{picked.length ? count : `Pick up to ${MAX_TASKS} from the same day. Their photos, notes and categories come along.`}</Text>
         </View>
-        {finished.length > 6 && (
-          <Field icon="search" placeholder="Search finished tasks" value={search} onChangeText={setSearch} autoCorrect={false} returnKeyType="search" />
+        {finished.length > 0 && (
+          <ChipRow>
+            {chips.map((d) => <Chip key={d} label={dayName(d)} selected={d === day} onPress={() => void changeDay(d)} />)}
+            {days.length > RECENT_DAYS && <Chip label="Another day" icon="event" onPress={() => setCalendar(true)} />}
+          </ChipRow>
         )}
-        {matches.slice(0, limit).map((t) => (
+        {shown.map((t) => (
           <TaskOption key={t._id} task={t} order={picked.indexOf(t._id) + 1} onPress={() => toggle(t._id)} />
         ))}
-        {matches.length > limit && <Button label="Show more" variant="secondary" onPress={() => setLimit(limit + PAGE)} />}
-        {!matches.length && (
+        {!shown.length && (
           <EmptyState
-            icon={finished.length ? 'search-off' : 'auto-stories'}
-            title={finished.length ? 'No matches' : 'No finished tasks yet'}
+            icon="auto-stories"
+            title={finished.length ? 'Nothing finished that day' : 'No finished tasks yet'}
             message={finished.length ? undefined : 'Complete a task on the Clock, then you can post it.'}
           />
         )}
+        <PickerSheet
+          open={calendar}
+          title="Choose a day"
+          mode="date"
+          value={parseDateKey(day) ?? new Date()}
+          max={new Date()}
+          onClose={() => setCalendar(false)}
+          onPick={(d) => setTimeout(() => void changeDay(dateKey(d)), 400)}
+        />
       </Panel>
     </Sheet>
   );
 }
 
 function TaskOption({ task, order, onPress }: { task: Task; order: number; onPress: () => void }) {
-  const { c, tint } = useTheme();
+  const { c, tint, onTint } = useTheme();
   const { byKey } = useCategories();
   const category = byKey(task.category);
   const date = entryDate(task);
@@ -159,7 +200,7 @@ function TaskOption({ task, order, onPress }: { task: Task; order: number; onPre
         <Photo uri={images[0]} style={{ width: 52, height: 52, borderRadius: radius.sm }} />
       ) : (
         <View style={{ width: 52, height: 52, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: tint(category.color) }}>
-          <Icon name={categoryIcon(category.icon)} color={palette.ink} />
+          <Icon name={categoryIcon(category.icon)} color={onTint(category.color)} />
         </View>
       )}
       <View style={{ flex: 1 }}>

@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { memo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { Avatar } from '@/components/Avatar';
 import { CircleButton, Icon } from '@/components/buttons';
 import { CategoryChip } from '@/components/CategoryChip';
@@ -16,8 +16,7 @@ import type { Post, PostTask } from '@/lib/types';
 import { useCategories } from '@/state/data';
 import { useUse24h, useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
-import { palette, radius, space } from '@/theme/tokens';
-import { useAudiences } from './audience';
+import { radius, space } from '@/theme/tokens';
 import { authorIdOf } from './posts';
 import { PostSong } from './SongPill';
 
@@ -49,7 +48,6 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
   const category = authorIdOf(post) === me ? byKey(post.category) : postCategory(post);
   const tasks = post.tasks ?? [];
   const grouped = tasks.length > 0;
-  const audiences = useAudiences();
   const forFriends = post.audience === 'friends';
   const [photo, setPhoto] = useState(0);
   const burst = useSharedValue(0);
@@ -87,12 +85,9 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
           <Avatar uri={post.profilePicture || author?.profilePicture} name={username} size={46} />
           <View style={{ flex: 1 }}>
             <Text variant="subtitle" numberOfLines={1}>{username}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              {forFriends && <Icon name={audiences.friends.icon} size={13} color={c.textMuted} />}
-              <Text variant="small" muted numberOfLines={1} style={{ flexShrink: 1 }}>
-                {[timeAgo(post.createdAt), grouped ? `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}` : formatRange(post.timeRange, use24h)].filter(Boolean).join(' · ')}
-              </Text>
-            </View>
+            <Text variant="small" muted numberOfLines={1}>
+              {[timeAgo(post.createdAt), grouped ? `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}` : formatRange(post.timeRange, use24h)].filter(Boolean).join(' · ')}
+            </Text>
             {!!post.place && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Icon name="place" size={13} color={c.textMuted} />
@@ -108,6 +103,12 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
         )}
         {authorId === me && <CircleButton size={40} icon="more-horiz" label="Post options" onPress={() => onMore(post)} />}
       </View>
+
+      {post.song && (
+        <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
+          <PostSong song={post.song} id={post._id} />
+        </View>
+      )}
 
       {(!grouped || !!post.description) && (
         <View style={{ paddingHorizontal: space.xl, gap: space.xs }}>
@@ -134,13 +135,7 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
 
       {grouped && <TaskList tasks={tasks} mine={authorId === me} photo={images.length > 0 ? photo : null} />}
 
-      {post.song && (
-        <View style={{ paddingHorizontal: PHOTO_INSET, paddingTop: images.length && !grouped ? 0 : space.md }}>
-          <PostSong song={post.song} id={post._id} />
-        </View>
-      )}
-
-      <View style={{ flexDirection: 'row', gap: space.sm, padding: space.lg, paddingTop: images.length && !grouped && !post.song ? space.xs : space.lg }}>
+      <View style={{ flexDirection: 'row', gap: space.sm, padding: space.lg, paddingTop: images.length && !grouped ? space.xs : space.lg }}>
         <Action
           icon={liked ? 'favorite' : 'favorite-border'}
           color={liked ? c.danger : undefined}
@@ -160,34 +155,44 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
   );
 });
 
-/** The tasks in a post. The one whose photo is showing stands out. */
+/** The tasks in a post. The one whose photo is showing stands out and shows its notes; tasks without photos always do. */
 function TaskList({ tasks, mine, photo }: { tasks: PostTask[]; mine: boolean; photo: number | null }) {
-  const { c, tint } = useTheme();
+  const { c, tint, onTint } = useTheme();
   const { byKey } = useCategories();
   const use24h = useUse24h();
   let seen = 0;
+  const rows = tasks.map((t) => {
+    const first = seen;
+    seen += t.images.length;
+    return { t, active: photo !== null && photo >= first && photo < seen };
+  });
+  // The photo's task moves to the top, so its notes are right under it
+  const ordered = [...rows.filter((r) => r.active), ...rows.filter((r) => !r.active)];
   return (
     <View style={{ gap: 4, paddingHorizontal: space.sm, paddingTop: space.sm }}>
-      {tasks.map((t) => {
-        const first = seen;
-        seen += t.images.length;
-        const active = photo !== null && photo >= first && photo < seen;
+      {ordered.map(({ t, active }) => {
         const category = mine ? byKey(t.category) : postCategory(t);
         return (
-          <View
-            key={t.taskId}
-            accessible
-            accessibilityLabel={`${t.taskTitle}, ${category.name}, ${formatRange(t.timeRange, use24h)}${active ? ', photo showing' : ''}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.sm, borderRadius: radius.md, backgroundColor: active ? c.circle : 'transparent' }}
-          >
-            <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: tint(category.color) }}>
-              <Icon name={categoryIcon(category.icon)} size={18} color={palette.ink} />
+          <Animated.View key={t.taskId} layout={LinearTransition.duration(260)} style={{ gap: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: active ? c.circle : 'transparent' }}>
+            <View
+              accessible
+              accessibilityLabel={`${t.taskTitle}, ${category.name}, ${formatRange(t.timeRange, use24h)}${active ? ', photo showing' : ''}`}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}
+            >
+              <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: tint(category.color) }}>
+                <Icon name={categoryIcon(category.icon)} size={18} color={onTint(category.color)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text variant="subtitle" numberOfLines={2}>{t.taskTitle}</Text>
+                <Text variant="small" muted numberOfLines={1}>{`${category.name} · ${formatRange(t.timeRange, use24h)}`}</Text>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text variant="subtitle" numberOfLines={2}>{t.taskTitle}</Text>
-              <Text variant="small" muted numberOfLines={1}>{`${category.name} · ${formatRange(t.timeRange, use24h)}`}</Text>
-            </View>
-          </View>
+            {!!t.description && (active || !t.images.length) && (
+              <View style={{ paddingHorizontal: space.sm, paddingBottom: 4 }}>
+                <Notes text={t.description} />
+              </View>
+            )}
+          </Animated.View>
         );
       })}
     </View>
