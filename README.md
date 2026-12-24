@@ -21,25 +21,6 @@
 
 ---
 
-## Table of contents
-
-- [About](#about)
-- [Mission & vision](#mission--vision)
-- [Features](#features)
-- [How it works](#how-it-works)
-- [Tech stack](#tech-stack)
-- [Architecture](#architecture)
-- [Getting started](#getting-started)
-- [Configuration](#configuration)
-- [API reference](#api-reference)
-- [Project structure](#project-structure)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-- [License](#license)
-- [Acknowledgments](#acknowledgments)
-
----
-
 ## About
 
 **cLock-In** turns your daily routine into an interactive, visual schedule. Inspired by the "unemployed clock" from the K-drama *Love Next Door*, it places every task for the day on a single 24-hour dial, so you can see at a glance how your time is spent and what's happening right now.
@@ -84,25 +65,25 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Repeating tasks.** Repeat every day, on weekdays or on any days you pick, with an optional end date. Each day keeps its own status, photos and journal entry. Edit or delete just one day, or this and future days.
 - **Overlap protection.** New tasks can't double-book a time slot, and repeating tasks can't clash with each other.
 
-### ✍️ Tasks
+### Tasks
 - Title, category, start/end time (tap-to-pick time pickers), notes and an optional **reminder**: a notification on your phone 5, 10, 30 or 60 minutes before the task ends.
 - Changing the start time automatically shifts the end time to keep the task's duration.
 - Overnight tasks are supported ("ends tomorrow").
 
-### 🏷️ Custom categories
+### Custom categories
 - Comes with **School, Work, Self and House**. Add your own, up to 12 in total.
 - Pick from **8 muted color tints** and **16 icons**. Rename, recolor and reorder categories at any time.
 - Renaming or recoloring updates every task instantly, without editing the tasks.
 - Deleting a category asks where to move its tasks, so nothing is ever lost.
 
-### 📔 Journal
+### Journal
 - Every completed task becomes a **journal entry**, grouped by the day you finished it.
 - **Swipeable week view** with dots on days that have entries, plus a calendar picker for any date.
 - **Search across all entries** by title, category, notes, time or date.
 - Add up to **10 photos per entry** (stored on Cloudinary), edit details, or delete. Photos are shrunk and stripped of location data before they are uploaded.
 - **Share** any entry with everyone or just friends, or keep it to yourself.
 
-### 💬 Feed
+### Feed
 - **One post, several tasks.** Pick finished tasks and they become one post with all their photos, categories and times.
 - **Choose who sees each post:** everyone, friends or only you.
 - **Add a song** from Apple's iTunes search and pick the 5, 10, 15 or 30 seconds to play. It plays while the post is on screen, with a **mute button** the app remembers.
@@ -112,13 +93,13 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Double-tap to like**, with an animated heart, and like counts.
 - **Comments**, in a sheet that opens over the feed.
 
-### 🤝 Friends
+### Friends
 - **Find people** by name or username, and open their profile.
 - **Follow** public accounts right away. Private accounts get a **follow request** to accept or decline.
 - When two people follow each other, they become **friends**.
 - Remove a follower, or **block** someone to hide you from each other everywhere.
 
-### 👤 Profile & settings
+### Profile & settings
 - Your profile shows your photo, name, bio, and quick stats, with a **Shared** tab and an **Only mine** tab for entries nobody else can see.
 - A separate **Settings** page, opened from the gear icon.
 - **Public or private account.** Only followers you approve can see a private account's posts.
@@ -128,7 +109,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - Notification preferences and ringtone.
 - Stays signed in between launches, with the session kept in the phone's secure storage.
 
-### 🎨 Design
+### Design
 - Big rounded panels, circle buttons and soft paper grain, on a calm **cream / black / grey** palette with muted category tints.
 - Springy buttons, light haptics, skeleton loading states and friendly empty states.
 - Uses the **Fustat** typeface throughout.
@@ -236,7 +217,7 @@ cd cLock-In
 ### 2. Run the backend
 ```bash
 cd clockin/backend
-cp .env.example .env      # then fill in the values (see Configuration)
+cp .env.example .env      # then fill in the values
 npm install
 npm run dev               # nodemon; or `npm start`
 ```
@@ -257,107 +238,6 @@ The first run builds the native app, which takes a few minutes. After that, `npx
 ```bash
 cd clockin/backend && npm test                     # API tests, on a temporary in-memory database
 cd clockin/app && npm test && npm run typecheck    # date, repeat and reminder rules, and types
-```
-
----
-
-## Configuration
-
-### Backend: `clockin/backend/.env`
-| Variable | Description | Example |
-|---|---|---|
-| `MONGO_URI` | MongoDB Atlas connection string | `mongodb+srv://user:pass@cluster.xxxx.mongodb.net/clockin` |
-| `JWT_SECRET` | Long random string used to sign tokens | output of `openssl rand -hex 64` |
-| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name | `my-cloud` |
-| `CLOUDINARY_API_KEY` | Cloudinary API key | `123456789012345` |
-| `CLOUDINARY_API_SECRET` | Cloudinary API secret | — |
-| `PORT` | Port for the API | `8000` |
-| `DNS_SERVERS` | Optional; set it if connecting to Atlas fails with a `querySrv` error | `8.8.8.8,1.1.1.1` |
-| `NODE_ENV` | Optional; `development` adds error details to upload errors | `development` |
-
-### Mobile: `clockin/app/.env` (optional)
-| Variable | Description |
-|---|---|
-| `EXPO_PUBLIC_API_URL` | Address of the API server, **without** `/api` |
-
-You usually don't need this file. In development, the app looks for the API on port 8000 of the computer running Expo. Set the variable if your API runs somewhere else, for example `http://10.0.2.2:8000` if an Android emulator can't find it.
-
-> `EXPO_PUBLIC_` values are bundled into the app, so **never put secrets in the mobile `.env`**. Both `.env` files are gitignored; only the `.env.example` templates are committed.
-
----
-
-## API reference
-
-All endpoints are prefixed with `/api`. 🔒 means the request needs an `Authorization: Bearer <token>` header.
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/users` | Register a new user |
-| `POST` | `/users/login` | Log in; returns a JWT |
-| `GET` | `/users/me` 🔒 | Get the logged-in user's account |
-| `PUT` | `/users/:id` 🔒 | Update your own profile, theme, time format, categories or notification settings |
-| `DELETE` | `/users/:id` 🔒 | Delete your own account with its tasks and posts |
-| `GET` | `/tasks` 🔒 | Get the current user's tasks |
-| `POST` | `/tasks` 🔒 | Create a task |
-| `PUT` | `/tasks/:id` 🔒 | Update a task; setting `setPublic` creates or removes its post |
-| `DELETE` | `/tasks/:id` 🔒 | Delete a task and its post |
-| `GET` | `/tasks?date=YYYY-MM-DD` 🔒 | Same, after creating that day's repeating tasks |
-| `GET` | `/series` 🔒 | Get your repeating rules |
-| `POST` | `/series` 🔒 | Start a repeating task (`days` 1–7 from Monday, `startDate`, optional `endDate` and `taskId`) |
-| `PUT` | `/series/:id` 🔒 | Change future days, plus the task in `taskId` |
-| `DELETE` | `/series/:id` 🔒 | Stop repeating; `?taskId=` also deletes that day's task |
-| `POST` | `/upload` 🔒 | Upload up to 10 images (multipart field `images`); returns Cloudinary URLs |
-| `GET` | `/posts` 🔒 | Get the feed, newest first; `?userId=` returns one person's posts, and `?scope=following` or `friends` narrows the feed. Posts you may not see are left out |
-| `POST` | `/posts` 🔒 | Create, update or remove a post for a task |
-| `POST` | `/posts/:postId/like` 🔒 | Like or unlike a post |
-| `POST` | `/posts/:postId/comment` 🔒 | Add a comment |
-| `GET` | `/posts/:postId/comments` 🔒 | Get a post's comments |
-| `POST` | `/posts/group` 🔒 | Post several finished tasks together (`taskIds`, `caption`, `audience`, `song`, `place`) |
-| `PUT` / `DELETE` | `/posts/:postId` 🔒 | Change who sees your post, its song and its place (and a group post's caption and tasks), or take it down |
-| `GET` | `/people?q=` 🔒 | Search people by name or username (2+ letters) |
-| `GET` | `/people/:id` 🔒 | A person's profile, numbers and how you relate to them |
-| `GET` | `/people/:id/followers`, `/following`, `/friends` 🔒 | Their connections, if you may see them |
-| `POST` / `DELETE` | `/people/:id/follow` 🔒 | Follow (or ask to), or unfollow (or cancel the request) |
-| `GET` | `/people/requests` 🔒 | People who asked to follow you |
-| `POST` | `/people/:id/accept` 🔒 | Accept a follow request |
-| `DELETE` | `/people/:id/follower` 🔒 | Decline a request or remove a follower |
-| `POST` / `DELETE` | `/people/:id/block` 🔒 | Block or unblock |
-| `GET` | `/people/blocked` 🔒 | People you blocked |
-
----
-
-## Project structure
-
-```
-cLock-In/
-├── ClockIn.png
-├── README.md
-└── clockin/
-    ├── app/                      # React Native app (Expo)
-    │   ├── src/
-    │   │   ├── app/              # screens (expo-router): tabs, settings, categories, login, register
-    │   │   ├── features/         # clock, journal, social, settings
-    │   │   ├── components/       # panels, buttons, sheets, fields, photos, the creature
-    │   │   ├── api/              # typed API client
-    │   │   ├── lib/              # dates, tasks, repeats, reminders, photos + tests
-    │   │   ├── state/            # session, data hooks, clock style
-    │   │   └── theme/            # colors, spacing, fonts, light/dark
-    │   ├── assets/
-    │   ├── app.json
-    │   └── .env.example
-    ├── backend/                  # Node.js / Express API
-    │   ├── config/               # MongoDB + Cloudinary setup
-    │   ├── controllers/          # users, people, tasks, series, posts, uploads
-    │   ├── middleware/           # JWT auth, rate limits, error handling
-    │   ├── models/               # User, Follow, Block, Task, Series, Post
-    │   ├── routes/
-    │   ├── services/             # posts, repeating tasks, relations, visibility
-    │   ├── test/                 # API tests
-    │   ├── utils/
-    │   ├── app.js
-    │   ├── index.js
-    │   └── .env.example
-    └── mobile/                   # the original Flutter app, kept for reference
 ```
 
 ---
