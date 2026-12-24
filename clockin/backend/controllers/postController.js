@@ -1,11 +1,13 @@
 const Post = require('../models/Post');
 const Task = require('../models/Task');
 const User = require('../models/User');
-const { publishTask, unpublishTask, saveGroupPost } = require('../services/postService');
+const { notifyOnce, notifyComment } = require('../services/notificationService');
+const { readExtras, setExtras, withNotes, publishTask, unpublishTask, saveGroupPost } = require('../services/postService');
 const { blockedIds, followingIds, friendIds } = require('../services/relationService');
 const {
   audienceFilter, canSeePostsOf, hiddenAuthorIds, requireVisiblePost, withoutBlocked,
 } = require('../services/visibilityService');
+const { dayIn, isTimeZone } = require('../utils/dates');
 const { HttpError, pick } = require('../utils/http');
 
 const MAX_COMMENT_LENGTH = 1000;
@@ -32,7 +34,7 @@ const getPosts = async (req, res) => {
     .populate('userId', 'username profilePicture')
     .lean();
   const blocked = await blockedIds(req.user.id);
-  res.json(posts.map((p) => ({ ...p, comments: withoutBlocked(p.comments, blocked) })));
+  res.json((await withNotes(posts)).map((p) => ({ ...p, comments: withoutBlocked(p.comments, blocked) })));
 };
 
 // Share a task to the feed, or take it off
@@ -66,38 +68,28 @@ const checkCaption = (caption) => {
   return caption.trim();
 };
 
-// The user's own finished tasks, in the order they were picked.
-const pickedTasks = async (taskIds, userId) => {
+// The user's own finished tasks, in the order they were picked. They must share a Journal day.
+const pickedTasks = async ({ taskIds, timeZone }, userId) => {
   if (!Array.isArray(taskIds) || !taskIds.every((id) => typeof id === 'string')) throw new HttpError(400, 'Pick at least one task');
   const ids = [...new Set(taskIds)];
   if (!ids.length) throw new HttpError(400, 'Pick at least one task');
   if (ids.length > MAX_TASKS) throw new HttpError(400, `A post can have up to ${MAX_TASKS} tasks`);
   const tasks = await Task.find({ _id: { $in: ids }, user: userId, status: 'completed' });
   if (tasks.length !== ids.length) throw new HttpError(400, 'Only your own finished tasks can be posted');
+  if (!isTimeZone(timeZone)) throw new HttpError(400, 'Update the app to post several tasks');
+  const days = new Set(tasks.map((t) => dayIn(t.completedAt ?? t.updatedAt, timeZone)));
+  if (days.size > 1) throw new HttpError(400, 'A post can only have tasks from one day');
   return ids.map((id) => tasks.find((t) => String(t._id) === id));
-};
-
-// The song and place can go on any post. null takes them off.
-const setExtras = (post, body) => {
-  const { song, place } = pick(body, ['song', 'place']);
-  if (song !== undefined) {
-    if (song !== null && (typeof song !== 'object' || Array.isArray(song))) throw new HttpError(400, 'Pick a song from the search');
-    post.song = song === null ? undefined : pick(song, ['title', 'artist', 'artwork', 'preview', 'link', 'start', 'length']);
-  }
-  if (place !== undefined) {
-    if (place !== null && typeof place !== 'string') throw new HttpError(400, 'Invalid place');
-    post.place = place?.trim() || undefined;
-  }
 };
 
 // One post with several finished tasks
 const createGroupPost = async (req, res) => {
-  const { taskIds, caption = '', audience } = req.body || {};
-  const tasks = await pickedTasks(taskIds, req.user.id);
+  const { caption = '', audience } = req.body || {};
+  const tasks = await pickedTasks(req.body || {}, req.user.id);
   const user = await User.findById(req.user.id);
   if (!user) throw new HttpError(404, 'User not found');
   const post = new Post({ userId: user._id, description: checkCaption(caption), audience });
-  setExtras(post, req.body);
+  setExtras(post, readExtras(req.body));
   res.status(201).json(await saveGroupPost(post, tasks, user));
 };
 
@@ -112,18 +104,19 @@ const updatePost = async (req, res) => {
   const post = await ownPost(req);
   const updates = pick(req.body, ['audience', 'caption', 'taskIds']);
   if ('audience' in updates) post.audience = updates.audience;
-  setExtras(post, req.body);
+  const extras = readExtras(req.body);
+  setExtras(post, extras);
 
   if (!post.tasks.length) {
     if ('caption' in updates || 'taskIds' in updates) throw new HttpError(400, 'Edit this entry in your Journal instead');
     await post.save();
-    await Task.updateOne({ _id: post.taskId, user: req.user.id }, { $set: { audience: post.audience } });
+    await Task.updateOne({ _id: post.taskId, user: req.user.id }, { $set: { audience: post.audience, ...extras } });
     return res.json(post);
   }
 
   if ('caption' in updates) post.description = checkCaption(updates.caption);
   if (!('taskIds' in updates)) return res.json(await post.save());
-  const tasks = await pickedTasks(updates.taskIds, req.user.id);
+  const tasks = await pickedTasks(req.body, req.user.id);
   res.json(await saveGroupPost(post, tasks, await User.findById(req.user.id)));
 };
 
@@ -154,6 +147,9 @@ const toggleLike = async (req, res) => {
     ));
   if (!post) throw new HttpError(404, 'Post not found');
 
+  if (post.likedBy.some((id) => String(id) === String(userId))) {
+    await notifyOnce({ to: post.userId, from: userId, kind: 'like', post: post._id });
+  }
   res.json({ message: 'Like toggled', likes: post.likes, likedBy: post.likedBy });
 };
 
@@ -178,6 +174,7 @@ const addComment = async (req, res) => {
     { new: true }
   );
   if (!post) throw new HttpError(404, 'Post not found');
+  await notifyComment({ to: post.userId, from: user._id, post: post._id, text: comment });
   res.json({ message: 'Comment added', comments: withoutBlocked(post.comments, await blockedIds(req.user.id)) });
 };
 

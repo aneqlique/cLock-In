@@ -1,4 +1,7 @@
 const Post = require('../models/Post');
+const Task = require('../models/Task');
+const { PREVIEW_SECONDS } = require('../models/extras');
+const { HttpError, pick } = require('../utils/http');
 const { categorySnapshot } = require('../utils/categories');
 
 const snapshot = (task, user) => ({
@@ -8,6 +11,34 @@ const snapshot = (task, user) => ({
   timeRange: task.timeRange,
   images: task.images,
 });
+
+// Checks the song and place in a request. Only returns the ones sent; null takes them off.
+const readExtras = (body) => {
+  const { song, place } = pick(body, ['song', 'place']);
+  const extras = {};
+  if (song !== undefined) {
+    if (song !== null && (typeof song !== 'object' || Array.isArray(song))) throw new HttpError(400, 'Pick a song from the search');
+    extras.song = song && pick(song, ['title', 'artist', 'artwork', 'preview', 'link', 'start', 'length']);
+  }
+  if (place !== undefined) {
+    if (place !== null && typeof place !== 'string') throw new HttpError(400, 'Invalid place');
+    extras.place = place?.trim() || null;
+  }
+  const checked = new Post(extras);
+  const error = checked.validateSync(['song', 'place']);
+  if (error) throw error;
+  if (extras.song) {
+    extras.song = checked.song.toObject();
+    if (extras.song.start + extras.song.length > PREVIEW_SECONDS) throw new HttpError(400, 'Pick a part inside the preview');
+  }
+  return extras;
+};
+
+const setExtras = (post, extras) => {
+  for (const [key, value] of Object.entries(extras)) post[key] = value ?? undefined;
+};
+
+const groupItem = (task, user) => ({ taskId: task._id, ...snapshot(task, user), description: task.description });
 
 // Creates or refreshes the feed post that mirrors a task.
 const publishTask = async (task, user) => {
@@ -19,6 +50,8 @@ const publishTask = async (task, user) => {
     description: task.description,
     audience: task.audience || 'everyone',
   });
+  // Undefined on the task means it never had one, so a song put on the post itself stays
+  setExtras(post, Object.fromEntries(['song', 'place'].filter((k) => task[k] !== undefined).map((k) => [k, task[k]])));
   return post.save();
 };
 
@@ -26,14 +59,25 @@ const unpublishTask = (taskId) => Post.deleteMany({ taskId });
 
 // Puts these tasks in a post of several. The post itself shows the first task and everyone's photos.
 const fillGroupPost = (post, items) => {
-  const { taskId, ...first } = items[0];
+  // The post's own description is its caption
+  const { taskId, description, ...first } = items[0];
   post.set({ ...first, tasks: items, images: items.flatMap((t) => t.images) });
 };
 
 const saveGroupPost = async (post, tasks, user) => {
   post.set({ username: user.username, profilePicture: user.profilePicture || '' });
-  fillGroupPost(post, tasks.map((t) => ({ taskId: t._id, ...snapshot(t, user) })));
+  fillGroupPost(post, tasks.map((t) => groupItem(t, user)));
   return post.save();
+};
+
+// Posts of several tasks made before they kept each task's notes get them from the tasks.
+const withNotes = async (posts) => {
+  const missing = posts.flatMap((p) => p.tasks ?? []).filter((t) => t.description === undefined);
+  if (!missing.length) return posts;
+  const tasks = await Task.find({ _id: { $in: missing.map((t) => t.taskId) } }).select('description').lean();
+  const notes = new Map(tasks.map((t) => [String(t._id), t.description]));
+  for (const t of missing) t.description = notes.get(String(t.taskId));
+  return posts;
 };
 
 // Posts of several tasks follow their tasks: edits show up, and deleted tasks drop out.
@@ -48,7 +92,7 @@ const changeInGroups = async (taskId, change) => {
     }
   }
 };
-const refreshInGroups = (task, user) => changeInGroups(task._id, [{ taskId: task._id, ...snapshot(task, user) }]);
+const refreshInGroups = (task, user) => changeInGroups(task._id, [groupItem(task, user)]);
 
 // For a deleted task: takes it out of every post.
 const forgetTask = async (taskId) => {
@@ -56,4 +100,4 @@ const forgetTask = async (taskId) => {
   await changeInGroups(taskId, []);
 };
 
-module.exports = { publishTask, unpublishTask, saveGroupPost, refreshInGroups, forgetTask };
+module.exports = { readExtras, setExtras, withNotes, publishTask, unpublishTask, saveGroupPost, refreshInGroups, forgetTask };

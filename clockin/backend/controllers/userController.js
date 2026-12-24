@@ -2,6 +2,8 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Task = require('../models/Task');
+const Moment = require('../models/Moment');
+const Notification = require('../models/Notification');
 const Post = require('../models/Post');
 const Follow = require('../models/Follow');
 const Block = require('../models/Block');
@@ -18,6 +20,7 @@ const EDITABLE_FIELDS = [
   'theme',
   'timeFormat',
   'categories',
+  'onboarded',
 ];
 const MIN_PASSWORD_LENGTH = 6;
 
@@ -32,6 +35,7 @@ const createUser = async (req, res) => {
   }
   const user = await User.create({
     ...pick(req.body, REGISTER_FIELDS),
+    onboarded: false,
     password: await bcrypt.hash(password, 10),
   });
   res.status(201).json(user);
@@ -99,7 +103,9 @@ const deleteUser = async (req, res) => {
   await Series.deleteMany({ user: userId });
   await Task.deleteMany({ user: userId });
   await Post.deleteMany({ userId });
+  await Moment.deleteMany({ userId });
   await Follow.deleteMany({ $or: [{ from: userId }, { to: userId }] });
+  await Notification.deleteMany({ $or: [{ from: userId }, { to: userId }] });
   await Block.deleteMany({ $or: [{ from: userId }, { to: userId }] });
   await Post.updateMany({ 'comments.userId': userId }, { $pull: { comments: { userId } } });
   await Post.updateMany({ likedBy: userId }, { $pull: { likedBy: userId }, $inc: { likes: -1 } });

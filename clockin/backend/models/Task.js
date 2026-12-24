@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { songSchema, placeField } = require('./extras');
 const { dateField } = require('../utils/dates');
 
 const taskSchema = new mongoose.Schema({
@@ -26,6 +27,9 @@ const taskSchema = new mongoose.Schema({
   setPublic: { type: Boolean, default: false },
   // Who sees it once it's shared
   audience: { type: String, enum: ['everyone', 'friends'], default: 'everyone' },
+  // null means it was taken off
+  song: songSchema,
+  place: placeField,
   completedAt: { type: Date },
   alarm: {
     enabled: { type: Boolean, default: false },

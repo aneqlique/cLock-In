@@ -6,6 +6,8 @@ const seriesRoutes = require('./routes/seriesRoutes');
 const uploadRoutes = require('./routes/uploadRoutes');
 const postRoutes = require('./routes/postRoutes');
 const peopleRoutes = require('./routes/peopleRoutes');
+const momentRoutes = require('./routes/momentRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -21,6 +23,8 @@ app.use('/api/series', seriesRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/posts', postRoutes);
 app.use('/api/people', peopleRoutes);
+app.use('/api/moments', momentRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
