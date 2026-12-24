@@ -113,11 +113,11 @@ export default function SettingsScreen() {
             right={<Toggle label="Enable notifications" value={notifications.enabled} onChange={(enabled) => notify({ enabled })} />}
           />
           <Row
-            icon="alarm" title="Task reminders" hint="Get notified before tasks end" disabled={off}
+            icon="alarm" title="Task reminders" hint="Before a task ends, and when its time is up" disabled={off}
             right={<Toggle label="Task reminders" disabled={off} value={notifications.taskReminders} onChange={(taskReminders) => notify({ taskReminders })} />}
           />
           <Row
-            icon="favorite-border" title="Social interactions" hint="Likes and comments on your posts" disabled={off}
+            icon="favorite-border" title="Social interactions" hint="Show likes and comments in Notifications" disabled={off}
             right={<Toggle label="Social interactions" disabled={off} value={notifications.socialInteractions} onChange={(socialInteractions) => notify({ socialInteractions })} />}
           />
           <Row icon="music-note" title="Ringtone" hint={ringtoneLabel(notifications.ringtone)} disabled={off} onPress={() => setPickingRingtone(true)} />
