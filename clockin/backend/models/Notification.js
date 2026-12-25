@@ -7,8 +7,8 @@ const KEPT_DAYS = 60;
 const notificationSchema = new mongoose.Schema({
   to: user,
   from: user,
-  // follow: started following you; accepted: let you follow them
-  kind: { type: String, enum: ['follow', 'accepted', 'like', 'comment', 'moment'], required: true },
+  // follow: started following you; accepted: let you follow them; tag: tagged you in a post
+  kind: { type: String, enum: ['follow', 'accepted', 'like', 'comment', 'moment', 'tag'], required: true },
   post: { type: mongoose.Schema.Types.ObjectId, ref: 'Post' },
   moment: { type: mongoose.Schema.Types.ObjectId, ref: 'Moment' },
   // Start of the comment

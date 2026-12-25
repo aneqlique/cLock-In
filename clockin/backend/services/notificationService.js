@@ -52,7 +52,7 @@ const notificationsFor = async (user) => {
     Follow.find({ to: id, status: 'accepted', from: { $in: about('follow').map((n) => n.from._id) } }).distinct('from').then(idsOf),
     Follow.find({ from: id, status: 'accepted', to: { $in: about('accepted').map((n) => n.from._id) } }).distinct('to').then(idsOf),
     friendIds(id).then(idsOf),
-    Post.find({ _id: { $in: list.map((n) => n.post).filter(Boolean) } }).select('taskTitle images likedBy').lean(),
+    Post.find({ _id: { $in: list.map((n) => n.post).filter(Boolean) } }).select('taskTitle images likedBy people').lean(),
     Moment.find({ _id: { $in: list.map((n) => n.moment).filter(Boolean) } }).select('taskTitle image').lean(),
   ]);
   const find = (all, ref) => all.find((x) => String(x._id) === String(ref));
@@ -68,6 +68,7 @@ const notificationsFor = async (user) => {
       return moment ? [{ ...rest, momentId, title: moment.taskTitle, image: moment.image }] : [];
     }
     const post = find(posts, postId);
+    if (n.kind === 'tag' && (!friends.has(person) || !post?.people?.some((p) => String(p) === id))) return [];
     if (!post || (n.kind === 'like' && !post.likedBy.some((liker) => String(liker) === person))) return [];
     return [{ ...rest, postId, title: post.taskTitle, image: post.images[0] }];
   });

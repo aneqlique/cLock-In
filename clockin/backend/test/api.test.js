@@ -15,6 +15,7 @@ const Notification = require('../models/Notification');
 const Series = require('../models/Series');
 const Follow = require('../models/Follow');
 const Block = require('../models/Block');
+const Message = require('../models/Message');
 
 let mongo;
 before(async () => {
@@ -26,7 +27,7 @@ after(async () => {
   await mongoose.disconnect();
   await mongo?.stop();
 });
-beforeEach(() => Promise.all([User.deleteMany(), Task.deleteMany(), Post.deleteMany(), Series.deleteMany(), Follow.deleteMany(), Block.deleteMany(), Moment.deleteMany(), Notification.deleteMany()]));
+beforeEach(() => Promise.all([User.deleteMany(), Task.deleteMany(), Post.deleteMany(), Series.deleteMany(), Follow.deleteMany(), Block.deleteMany(), Moment.deleteMany(), Message.deleteMany(), Notification.deleteMany()]));
 
 const signUp = async (username) => {
   const profile = { firstName: 'Test', lastName: 'User', username, email: `${username}@example.com` };
@@ -69,7 +70,7 @@ test('every private endpoint needs a token, and users cannot be listed', async (
   for (const [method, path] of [
     ['get', '/users/me'], ['put', `/users/${id}`], ['delete', `/users/${id}`],
     ['get', '/tasks'], ['put', `/tasks/${id}`], ['delete', `/tasks/${id}`],
-    ['get', '/series'], ['put', `/series/${id}`], ['get', '/posts'], ['get', '/people?q=ana'], ['get', `/people/${id}`], ['post', `/people/${id}/follow`], ['post', '/upload'], ['get', '/notifications'], ['post', '/notifications/read'],
+    ['get', '/series'], ['put', `/series/${id}`], ['get', '/posts'], ['get', '/people?q=ana'], ['get', `/people/${id}`], ['post', `/people/${id}/follow`], ['post', '/upload'], ['get', '/notifications'], ['post', '/notifications/read'], ['get', '/messages'], ['post', `/messages/${id}`],
   ]) {
     await request(app)[method](`/api${path}`).expect(401);
   }
@@ -701,6 +702,112 @@ test('friends see what kind of thing you are doing, never the task, and it can b
 
   await ana.api('put', `/users/${ana.id}`, { shareStatus: false }).expect(200);
   assert.equal(await statusFor(bo), null);
+});
+
+const befriend = async (a, b) => {
+  await a.api('post', `/people/${b.id}/follow`).expect(200);
+  await b.api('post', `/people/${a.id}/follow`).expect(200);
+};
+
+test('friends can message each other, and nobody else', async () => {
+  const [ana, bo, cy] = [await signUp('ana'), await signUp('bo'), await signUp('cy')];
+  await befriend(ana, bo);
+  await cy.api('post', `/people/${ana.id}/follow`).expect(200);
+  await cy.api('post', `/messages/${ana.id}`, { text: 'hi' }).expect(403);
+  await ana.api('post', `/messages/${ana.id}`, { text: 'hi' }).expect(400);
+  await ana.api('post', `/messages/${bo.id}`, { text: '  ' }).expect(400);
+  await ana.api('post', `/messages/${bo.id}`, { text: { $ne: 1 } }).expect(400);
+  await ana.api('post', `/messages/${bo.id}`, { text: 'x'.repeat(1001) }).expect(400);
+
+  const sent = (await ana.api('post', `/messages/${bo.id}`, { text: ' Lunch? ' }).expect(201)).body;
+  assert.equal(sent.text, 'Lunch?');
+  await ana.api('post', `/messages/${bo.id}`, { text: 'At noon' }).expect(201);
+  let chats = (await bo.api('get', '/messages').expect(200)).body;
+  assert.deepEqual([chats.length, chats[0].person.username, chats[0].last.text, chats[0].unread], [1, 'ana', 'At noon', 2]);
+  assert.equal((await ana.api('get', '/messages').expect(200)).body[0].unread, 0);
+  assert.deepEqual((await cy.api('get', '/messages').expect(200)).body, []);
+  assert.deepEqual((await cy.api('get', `/messages/${bo.id}`).expect(200)).body.messages, []);
+
+  await bo.api('post', `/messages/${ana.id}/read`).expect(200);
+  chats = (await bo.api('get', '/messages').expect(200)).body;
+  assert.equal(chats[0].unread, 0);
+
+  // Only the sender can take a message back
+  await bo.api('delete', `/messages/${ana.id}/${sent._id}`).expect(404);
+  await ana.api('delete', `/messages/${bo.id}/${sent._id}`).expect(200);
+  assert.deepEqual((await bo.api('get', `/messages/${ana.id}`).expect(200)).body.messages.map((m) => m.text), ['At noon']);
+
+  // No longer friends: the chat stays, but nothing new can be sent. Blocking hides it.
+  await ana.api('delete', `/people/${bo.id}/follow`).expect(200);
+  await bo.api('post', `/messages/${ana.id}`, { text: 'Hello?' }).expect(403);
+  assert.equal((await bo.api('get', '/messages').expect(200)).body.length, 1);
+  await ana.api('post', `/people/${bo.id}/block`).expect(200);
+  assert.deepEqual((await bo.api('get', '/messages').expect(200)).body, []);
+  await bo.api('get', `/messages/${ana.id}`).expect(404);
+});
+
+test('long chats come in pages', async () => {
+  const [ana, bo] = [await signUp('ana'), await signUp('bo')];
+  await befriend(ana, bo);
+  await Message.insertMany(Array.from({ length: 45 }, (_, i) => ({ from: ana.id, to: bo.id, text: String(i) })));
+  const first = (await bo.api('get', `/messages/${ana.id}`).expect(200)).body;
+  assert.deepEqual([first.messages.length, first.messages[0].text, first.more], [40, '44', true]);
+  const rest = (await bo.api('get', `/messages/${ana.id}?before=${first.messages[39]._id}`).expect(200)).body;
+  assert.deepEqual([rest.messages.map((m) => m.text), rest.more], [['4', '3', '2', '1', '0'], false]);
+  await bo.api('get', `/messages/${ana.id}?before=nope`).expect(400);
+});
+
+test('a post sent in a message only shows to people who may see it', async () => {
+  const [ana, bo, cy] = [await signUp('ana'), await signUp('bo'), await signUp('cy')];
+  await befriend(ana, bo);
+  await befriend(bo, cy);
+  const task = await makeTask(ana);
+  await ana.api('put', `/tasks/${task._id}`, { status: 'completed', setPublic: true, audience: 'friends' }).expect(200);
+  const post = await Post.findOne({ taskId: task._id });
+  await cy.api('post', `/messages/${bo.id}`, { postId: String(post._id) }).expect(404); // can't send what you can't see
+  const sent = (await bo.api('post', `/messages/${cy.id}`, { text: 'Look', postId: String(post._id) }).expect(201)).body;
+  assert.equal(sent.post.title, 'Read');
+  assert.equal((await cy.api('get', `/messages/${bo.id}`).expect(200)).body.messages[0].post, null);
+  await cy.api('get', `/posts/${post._id}`).expect(404);
+  await ana.api('put', `/posts/${post._id}`, { audience: 'everyone' }).expect(200);
+  assert.equal((await cy.api('get', `/messages/${bo.id}`).expect(200)).body.messages[0].post.username, 'ana');
+  assert.equal((await cy.api('get', `/posts/${post._id}`).expect(200)).body.taskTitle, 'Read');
+});
+
+test('friends can be tagged, are told once, and can take their tag off', async () => {
+  const [ana, bo, cy] = [await signUp('ana'), await signUp('bo'), await signUp('cy')];
+  await befriend(ana, bo);
+  const task = await makeTask(ana);
+  await ana.api('put', `/tasks/${task._id}`, { people: [cy.id] }).expect(400);
+  await ana.api('put', `/tasks/${task._id}`, { people: 'bo' }).expect(400);
+  const saved = (await ana.api('put', `/tasks/${task._id}`, { status: 'completed', people: [bo.id] }).expect(200)).body;
+  assert.equal(saved.people[0].username, 'bo');
+  const told = async () => (await bo.api('get', '/notifications').expect(200)).body.filter((n) => n.kind === 'tag');
+  assert.equal((await told()).length, 0); // not shared yet
+  await ana.api('put', `/tasks/${task._id}`, { setPublic: true }).expect(200);
+  await ana.api('put', `/tasks/${task._id}`, { description: 'Nice' }).expect(200);
+  assert.equal((await told()).length, 1);
+  const { postId } = (await told())[0];
+  const seen = async (user) => (await user.api('get', `/posts/${postId}`).expect(200)).body.people.map((p) => p.username);
+  assert.deepEqual(await seen(cy), ['bo']);
+  assert.equal((await bo.api('get', `/posts/${postId}`)).body.people[0].email, undefined);
+
+  // Blocked people don't see each other's tags
+  await cy.api('post', `/people/${bo.id}/block`).expect(200);
+  assert.deepEqual(await seen(cy), []);
+
+  await bo.api('delete', `/posts/${postId}/tag`).expect(200);
+  await ana.api('put', `/tasks/${task._id}`, { description: 'Edited' }).expect(200);
+  assert.deepEqual(await seen(ana), []);
+  assert.equal((await told()).length, 0);
+
+  // Posts of several tasks have their own tags, and someone who's no longer a friend can stay
+  const group = (await ana.api('post', '/posts/group', { taskIds: [task._id], timeZone: 'UTC', people: [bo.id] }).expect(201)).body;
+  assert.equal((await told()).length, 1);
+  await ana.api('delete', `/people/${bo.id}/follow`).expect(200);
+  await ana.api('put', `/posts/${group._id}`, { caption: 'Hi', people: [bo.id] }).expect(200);
+  await bo.api('delete', `/users/${bo.id}`).expect(200);
+  assert.deepEqual((await ana.api('get', `/posts/${group._id}`).expect(200)).body.people, []);
 });
 
 test('repeated failed logins are slowed down', async () => {

@@ -7,6 +7,7 @@ const { blockedIds, followingIds, friendIds } = require('../services/relationSer
 const {
   audienceFilter, canSeePostsOf, hiddenAuthorIds, requireVisiblePost, withoutBlocked,
 } = require('../services/visibilityService');
+const { TAG_FIELDS, has, readTags, notifyTagged } = require('../services/tagService');
 const { dayIn, isTimeZone } = require('../utils/dates');
 const { HttpError, pick } = require('../utils/http');
 
@@ -15,6 +16,21 @@ const MAX_TASKS = 10;
 const MAX_CAPTION_LENGTH = 1000;
 
 const FEED_SCOPES = { following: followingIds, friends: friendIds };
+
+// Posts by this filter as the viewer may see them, newest first
+const findPosts = async (filter, viewerId) => {
+  const posts = await Post.find({ ...filter, ...(await audienceFilter(viewerId)) })
+    .sort({ createdAt: -1 })
+    .populate('userId', 'username profilePicture')
+    .populate('people', TAG_FIELDS)
+    .lean();
+  const blocked = await blockedIds(viewerId);
+  return (await withNotes(posts)).map((p) => ({
+    ...p,
+    comments: withoutBlocked(p.comments, blocked),
+    people: (p.people ?? []).filter((x) => !has(blocked, x._id)),
+  }));
+};
 
 // The feed (?scope=following or friends narrows it), or one person's posts with ?userId=
 const getPosts = async (req, res) => {
@@ -29,12 +45,14 @@ const getPosts = async (req, res) => {
     if (!(await canSeePostsOf(req.user.id, userId))) return res.json([]);
     filter = { userId };
   }
-  const posts = await Post.find({ ...filter, ...(await audienceFilter(req.user.id)) })
-    .sort({ createdAt: -1 })
-    .populate('userId', 'username profilePicture')
-    .lean();
-  const blocked = await blockedIds(req.user.id);
-  res.json((await withNotes(posts)).map((p) => ({ ...p, comments: withoutBlocked(p.comments, blocked) })));
+  res.json(await findPosts(filter, req.user.id));
+};
+
+const getPost = async (req, res) => {
+  await requireVisiblePost(req.params.postId, req.user.id);
+  const [post] = await findPosts({ _id: req.params.postId }, req.user.id);
+  if (!post) throw new HttpError(404, 'Post not found');
+  res.json(post);
 };
 
 // Share a task to the feed, or take it off
@@ -88,9 +106,12 @@ const createGroupPost = async (req, res) => {
   const tasks = await pickedTasks(req.body || {}, req.user.id);
   const user = await User.findById(req.user.id);
   if (!user) throw new HttpError(404, 'User not found');
-  const post = new Post({ userId: user._id, description: checkCaption(caption), audience });
+  const people = await readTags(req.body, req.user.id);
+  const post = new Post({ userId: user._id, description: checkCaption(caption), audience, people });
   setExtras(post, readExtras(req.body));
-  res.status(201).json(await saveGroupPost(post, tasks, user));
+  await saveGroupPost(post, tasks, user);
+  await notifyTagged(post);
+  res.status(201).json(post);
 };
 
 const ownPost = async (req) => {
@@ -99,25 +120,42 @@ const ownPost = async (req) => {
   return post;
 };
 
-// Changes who sees a post, its song and place and, for posts of several tasks, the caption and tasks.
+// Changes who sees a post, its song, place and people and, for posts of several tasks, the caption and tasks.
 const updatePost = async (req, res) => {
   const post = await ownPost(req);
   const updates = pick(req.body, ['audience', 'caption', 'taskIds']);
   if ('audience' in updates) post.audience = updates.audience;
   const extras = readExtras(req.body);
+  const taggedBefore = [...(post.people ?? [])];
+  const people = await readTags(req.body, req.user.id, taggedBefore);
+  if (people) extras.people = people;
   setExtras(post, extras);
 
   if (!post.tasks.length) {
     if ('caption' in updates || 'taskIds' in updates) throw new HttpError(400, 'Edit this entry in your Journal instead');
     await post.save();
     await Task.updateOne({ _id: post.taskId, user: req.user.id }, { $set: { audience: post.audience, ...extras } });
+    await notifyTagged(post, taggedBefore);
     return res.json(post);
   }
 
   if ('caption' in updates) post.description = checkCaption(updates.caption);
-  if (!('taskIds' in updates)) return res.json(await post.save());
-  const tasks = await pickedTasks(req.body, req.user.id);
-  res.json(await saveGroupPost(post, tasks, await User.findById(req.user.id)));
+  if ('taskIds' in updates) {
+    await saveGroupPost(post, await pickedTasks(req.body, req.user.id), await User.findById(req.user.id));
+  } else {
+    await post.save();
+  }
+  await notifyTagged(post, taggedBefore);
+  res.json(post);
+};
+
+// Takes your own tag off someone's post
+const removeMyTag = async (req, res) => {
+  await requireVisiblePost(req.params.postId, req.user.id);
+  const post = await Post.findOneAndUpdate({ _id: req.params.postId }, { $pull: { people: req.user.id } });
+  // The Journal entry it mirrors, so the tag doesn't come back with the next edit
+  if (post?.taskId) await Task.updateOne({ _id: post.taskId }, { $pull: { people: req.user.id } });
+  res.json({ message: 'Tag removed' });
 };
 
 // Takes a post down. Its tasks stay in the Journal.
@@ -186,5 +224,5 @@ const getComments = async (req, res) => {
 };
 
 module.exports = {
-  getPosts, createOrUpdatePost, createGroupPost, updatePost, deletePost, toggleLike, addComment, getComments,
+  getPosts, getPost, removeMyTag, createOrUpdatePost, createGroupPost, updatePost, deletePost, toggleLike, addComment, getComments,
 };

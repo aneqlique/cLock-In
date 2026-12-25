@@ -1,6 +1,7 @@
 const Post = require('../models/Post');
 const Task = require('../models/Task');
 const { PREVIEW_SECONDS } = require('../models/extras');
+const { notifyTagged } = require('./tagService');
 const { HttpError, pick } = require('../utils/http');
 const { categorySnapshot } = require('../utils/categories');
 
@@ -50,9 +51,12 @@ const publishTask = async (task, user) => {
     description: task.description,
     audience: task.audience || 'everyone',
   });
+  const taggedBefore = [...(post.people ?? [])];
   // Undefined on the task means it never had one, so a song put on the post itself stays
-  setExtras(post, Object.fromEntries(['song', 'place'].filter((k) => task[k] !== undefined).map((k) => [k, task[k]])));
-  return post.save();
+  setExtras(post, Object.fromEntries(['song', 'place', 'people'].filter((k) => task[k] !== undefined).map((k) => [k, task[k]])));
+  await post.save();
+  await notifyTagged(post, taggedBefore);
+  return post;
 };
 
 const unpublishTask = (taskId) => Post.deleteMany({ taskId });
