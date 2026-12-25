@@ -53,7 +53,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 
 ### 🕒 The 24-hour Clock
 - **Visual day planner.** Every task is a colored arc on a 24-hour dial, marked with its category icon.
-- **A clock with a face.** The cLock-In creature lives in the middle of the dial, and the hands on its nose show the real time. It's sand by day, blue in the evening and dark at night, and turns green when everything is done. Prefer it plain? Switch to the **classic** dial.
+- **A clock with a face.** The cLock-In creature lives in the middle of the dial, and the hands on its nose show the real time. It's beige by day, deeper in the evening and dark at night, and turns pale olive when everything is done. Prefer it plain? Switch to the **classic** dial.
 - **"Right now" card.** Shows the current task, the time left, a **Mark done** button and a camera button to **add photos while you're at it**, or your free time and what's next.
 - **"Did you finish this?"** When a task's time is over and it isn't marked done, the app asks, and a notification can too. Marking a task done before it starts asks first.
 - **Tap an arc to edit it.** The dial and the task list stay in sync.
@@ -91,6 +91,8 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Choose who sees each post:** everyone, friends or only you.
 - **Add a song** from Apple's iTunes search and pick the 5, 10, 15 or 30 seconds to play. It plays while the post is on screen, with a **mute button** the app remembers.
 - **Add a place** by typing it, or pick a suggested name for where you are. Only the name is saved, never coordinates.
+- **Tag up to 10 friends** who were with you. They're told, and can take their own tag off.
+- **Share button:** send any post you can see to a friend, or turn your own into a picture.
 - A social timeline of shared journal entries. Filter it by **Everyone**, **Following** or **Friends**.
 - Photos sit **side by side, each in its own shape**: slide to see the rest, or tap for a full-screen, pinch-to-zoom viewer.
 - **Double-tap to like**, with an animated heart, and like counts.
@@ -102,6 +104,18 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - Only **friends** see moments, for 7 days, in a row on top of the Feed. There's no daily limit.
 - Swipe left or right through a friend's moments, then on to the next friend's.
 - **Streaks** count the days in a row on which you and a friend both shared one.
+
+### Messages
+- One chat per friend, opened from their profile or from the chat button on the Feed. A red dot shows when something new is waiting.
+- Send text or a post. A post only opens for people its author shared it with.
+- **Unsend** your own messages by holding them.
+- Only friends can write to each other, and blocking someone hides the chat for both.
+
+### Pictures for your story
+- Turn a finished task, a post or **your whole day** into a picture, with your photo, your character and the clock.
+- **Story** (1080 × 1920) or a see-through **sticker**, in five colors.
+- **Save** it to your phone's photos, or **share** it to Instagram or any other app.
+- Your day only shows icons and colors, never the names of your tasks.
 
 ### Your character
 - A small 3D plushie with the cLock-In face, **dressed for what you're doing right now**. Open it with the button at the top left of the Clock. It breathes, waves when you tap it, and hops when you finish something.
@@ -123,7 +137,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 ### Notifications
 - A **Notifications tab** in the bottom bar, with **All**, **Tasks** and **People** filters.
 - **Your tasks** come first: the ones ending soon (if you set a reminder) and the ones whose time is up. Mark them done right there, or tap one to open the Clock.
-- **People:** follow requests, new followers, likes, comments and friends' moments. Tap one to open what it's about.
+- **People:** follow requests, new followers, likes, comments, tags and friends' moments. Tap one to open what it's about.
 - A red dot on the tab shows when something new is waiting.
 
 ### Profile & settings
@@ -174,6 +188,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 | Widgets | `expo-widgets`, `@expo/ui`, `expo-background-task` |
 | Reminders | `expo-notifications` (scheduled on the device) |
 | Photos | `expo-image`, `expo-image-picker`, `expo-image-manipulator` |
+| Pictures to share | `react-native-view-shot`, `react-native-share`, `expo-media-library` |
 | Storage | `expo-secure-store` (session), `@react-native-async-storage/async-storage` (preferences) |
 | Typography & icons | Fustat (`@expo-google-fonts/fustat`), Material Icons |
 | Tests | `jest-expo` |
@@ -207,7 +222,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 │                              │                             │                              │
 │  Clock · Journal · Feed ·    │  ◀──────────────────────    │  /api/users   /api/tasks     │
 │  Profile · Settings          │                             │  /api/series  /api/posts     │
-│                              │                             │  /api/people  /api/upload    │
+│                              │                             │  /api/people  /api/messages  │
 │  React Query cache           │                             │                              │
 │  Reminders on the device     │                             │  Mongoose models:            │
 └──────────────────────────────┘                             │  User · Task · Series · Post │
@@ -224,6 +239,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
   - **Task:** title, day, category key, time range, status, photos, public flag and reminder.
   - **Series:** the rule behind a repeating task: its days, start and end dates, and skipped days.
   - **Notification:** what someone did, to which post or moment, and whether it was read. Removed after 60 days.
+  - **Message:** one message between two friends: text, a post or both.
   - **Follow** and **Block:** who follows, asked to follow or blocked whom.
   - **Post:** a public copy of a shared task, plus likes and comments.
 - **Sharing:** setting a task as public creates or updates its Post, including a snapshot of the category's name, color and icon so every viewer sees it correctly.
@@ -264,6 +280,8 @@ npx expo run:ios          # or: npx expo run:android
 ```
 The first run builds the native app, which takes a few minutes. After that, `npx expo start` is enough unless you add a native package. The app has mostly been tested on iPhone so far.
 
+To add a button that opens Instagram's story screen directly on iPhone, create a free app at [developers.facebook.com](https://developers.facebook.com), copy `clockin/app/.env.example` to `.env` and set `EXPO_PUBLIC_META_APP_ID`. Without it, Instagram is still in the phone's own share list.
+
 ### 4. Run the tests
 ```bash
 cd clockin/backend && npm test                     # API tests, on a temporary in-memory database
@@ -289,14 +307,11 @@ cd clockin/app && npm test && npm run typecheck    # date, repeat and reminder r
 - [x] Notifications page, setup for new accounts and swipeable moments
 - [x] A 3D character that dresses for the current task
 - [x] Notifications tab with task alerts
+- [x] Messages between friends
+- [x] Tagging friends, and a share button on posts
+- [x] Pictures for Instagram stories, and saving them to the phone
 
 ### Next
-- [ ] **Share cards** for Instagram stories, and saving to the gallery
-- [ ] **Messages** between friends
-- [ ] **Tag friends** in posts
-- [ ] **Share button** on posts
-
-### Later
 - [ ] **"Missed" view** for unfinished tasks from previous days
 - [ ] **Insights**: weekly time-by-category summaries
 - [ ] Push notifications for likes and comments
