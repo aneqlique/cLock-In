@@ -52,7 +52,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 ## Features
 
 ### 🕒 The 24-hour Clock
-- **Visual day planner.** Every task is a colored arc on a 24-hour dial, marked with its title or category icon.
+- **Visual day planner.** Every task is a colored arc on a 24-hour dial, marked with its category icon.
 - **A clock with a face.** The cLock-In creature lives in the middle of the dial, and the hands on its nose show the real time. It's sand by day, blue in the evening and dark at night, and turns green when everything is done. Prefer it plain? Switch to the **classic** dial.
 - **"Right now" card.** Shows the current task, the time left, a **Mark done** button and a camera button to **add photos while you're at it**, or your free time and what's next.
 - **"Did you finish this?"** When a task's time is over and it isn't marked done, the app asks, and a notification can too. Marking a task done before it starts asks first.
@@ -61,7 +61,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Smart task list.**
   - Swipe right to complete, swipe left to delete.
   - The task happening now is highlighted.
-  - Hide finished tasks to clear the dial.
+  - Hide finished tasks to clear the dial, and show them again from the list.
 - **Auto-reset at midnight.** Tasks belong to their own day and leave the clock automatically at midnight. Overnight tasks stay until they end.
 - **Repeating tasks.** Repeat every day, on weekdays or on any days you pick, with an optional end date. Each day keeps its own status, photos and journal entry. Edit or delete just one day, or this and future days.
 - **Overlap protection.** New tasks can't double-book a time slot, and repeating tasks can't clash with each other.

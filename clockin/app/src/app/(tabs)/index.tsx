@@ -167,39 +167,16 @@ export default function ClockScreen() {
 
         <NowCard current={current} next={next} now={now} onDone={toggle} onPhotos={setAddingPhotos} />
 
-        <View style={{ flexDirection: 'row', gap: space.xs }}>
-          <Tap
-            haptic
-            accessibilityLabel="Add a task"
-            onPress={() => openEditor(null)}
-            style={{ flex: 1, height: 68, borderRadius: radius.full, backgroundColor: c.sandSoft, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: c.sand, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="add" size={28} color={c.onSand} />
-            </View>
-          </Tap>
-          <View>
-            <CircleButton
-              size={68}
-              color={c.panel}
-              icon={hiddenToday.length ? 'visibility-off' : 'visibility'}
-              label={hiddenToday.length ? `Show ${hiddenToday.length} hidden` : 'No hidden tasks'}
-              disabled={!hiddenToday.length}
-              onPress={() => unhide(hiddenToday.map((t) => t.id))}
-            />
-            {hiddenToday.length > 0 && (
-              <View
-                pointerEvents="none"
-                style={{
-                  position: 'absolute', top: 0, right: 0, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5,
-                  alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent,
-                }}
-              >
-                <Text variant="tiny" color={c.onAccent}>{hiddenToday.length}</Text>
-              </View>
-            )}
+        <Tap
+          haptic
+          accessibilityLabel="Add a task"
+          onPress={() => openEditor(null)}
+          style={{ height: 68, borderRadius: radius.full, backgroundColor: c.sandSoft, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: c.sand, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="add" size={28} color={c.onSand} />
           </View>
-        </View>
+        </Tap>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 4 }}>
           <Text variant="title" accessibilityRole="header">Today</Text>
@@ -207,6 +184,16 @@ export default function ClockScreen() {
             <View style={{ minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.panel }}>
               <Text variant="label">{visible.length}</Text>
             </View>
+          )}
+          {hiddenToday.length > 0 && (
+            <Tap
+              hitSlop={12}
+              accessibilityLabel={`Show ${hiddenToday.length} hidden`}
+              onPress={() => unhide(hiddenToday.map((t) => t.id))}
+              style={{ marginLeft: 'auto' }}
+            >
+              <Text variant="label" muted>Show {hiddenToday.length} hidden</Text>
+            </Tap>
           )}
         </View>
 
