@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
-import { api } from '@/api';
+import { api, ApiError } from '@/api';
 import { DEFAULT_CATEGORIES, findCategory } from '@/lib/categories';
 import { dateKey } from '@/lib/dates';
 import { toClockTask, type ClockTask } from '@/lib/tasks';
@@ -68,6 +68,18 @@ export function useFeed(scope: FeedScope) {
 export function usePosts(userId: string) {
   const { user } = useSession();
   return useQuery({ queryKey: ['posts', 'user', userId], queryFn: () => api.postsOf(userId), enabled: !!user });
+}
+
+/** One post as a list, so likes and comments update it like everywhere else. Empty when it's gone. */
+export function usePost(id: string) {
+  return useQuery({
+    queryKey: ['posts', 'one', id],
+    queryFn: () =>
+      api.post(id).then((post) => [post], (e) => {
+        if (e instanceof ApiError && e.status === 404) return [];
+        throw e;
+      }),
+  });
 }
 
 /** Call after changing tasks, repeats or sharing. Resolves once fresh data has arrived. */

@@ -75,7 +75,7 @@ export default function NotificationsScreen() {
 
   const open = (n: Notification) => {
     if (n.kind === 'comment' && n.postId) return setCommentsFor(n.postId);
-    if (n.kind === 'like' && n.postId) return router.push({ pathname: '/post/[id]', params: { id: n.postId } });
+    if ((n.kind === 'like' || n.kind === 'tag') && n.postId) return router.push({ pathname: '/post/[id]', params: { id: n.postId } });
     if (n.kind === 'moment' && moments.data?.some((p) => p.moments.some((m) => m._id === n.momentId))) {
       return setWatching({ personId: n.from._id, momentId: n.momentId });
     }

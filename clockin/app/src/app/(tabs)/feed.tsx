@@ -8,10 +8,12 @@ import { HeaderPanel } from '@/components/Screen';
 import { useFollowRequests } from '@/features/social/people';
 import { MomentsStrip } from '@/features/moments/MomentsStrip';
 import { useMoments } from '@/features/moments/moments';
+import { useUnreadMessages } from '@/features/messages/messages';
 import { NewPostButton } from '@/features/social/NewPostButton';
 import { PostList } from '@/features/social/PostList';
 import type { FeedScope } from '@/lib/types';
 import { useFeed } from '@/state/data';
+import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 
 const SCOPES: Record<FeedScope, { label: string; subtitle: string }> = {
@@ -26,6 +28,8 @@ export default function FeedScreen() {
   const posts = useFeed(scope);
   const requests = useFollowRequests();
   const moments = useMoments();
+  const { c } = useTheme();
+  const unread = useUnreadMessages();
   const findPeople = () => router.push('/people');
   return (
     <PostList
@@ -34,6 +38,14 @@ export default function FeedScreen() {
           title="Feed"
           subtitle={SCOPES[scope].subtitle}
           left={<CircleButton icon="person-search" label="Find people" onPress={findPeople} />}
+          right={
+            <CircleButton
+              icon="chat-bubble-outline"
+              label={unread ? `Messages, ${unread} new` : 'Messages'}
+              dot={unread ? c.danger : undefined}
+              onPress={() => router.push('/messages')}
+            />
+          }
         />
       }
       top={

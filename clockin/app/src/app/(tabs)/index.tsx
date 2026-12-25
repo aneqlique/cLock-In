@@ -21,6 +21,8 @@ import { useFinishTask } from '@/features/clock/useFinishTask';
 import { useHiddenTasks } from '@/features/clock/useHiddenTasks';
 import { useOverdue } from '@/features/clock/useOverdue';
 import { JournalEntrySheet } from '@/features/journal/JournalEntrySheet';
+import { cardFromDay, type CardInfo } from '@/features/share/cards';
+import { CardSheet, PictureButton } from '@/features/share/CardSheet';
 import { formatClock, formatDay, greeting, isSameDay } from '@/lib/dates';
 import { isActiveAt, isOnClock, sortForClock, type ClockTask } from '@/lib/tasks';
 import type { Task } from '@/lib/types';
@@ -49,6 +51,7 @@ export default function ClockScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [editor, setEditor] = useState<{ key: number; open: boolean; task: ClockTask | null }>({ key: 0, open: false, task: null });
   const [deleting, setDeleting] = useState<ClockTask | null>(null);
+  const [dayCard, setDayCard] = useState<CardInfo | null>(null);
   const [journalTask, setJournalTask] = useState<Task | null>(null);
 
   // Earlier days' tasks leave the clock at midnight.
@@ -63,7 +66,7 @@ export default function ClockScreen() {
   const use24h = useUse24h();
   const { overdue, markAsked } = useOverdue(user._id, clockTasks, now);
   const [addingPhotos, setAddingPhotos] = useState(false);
-  const asking = focused && overdue.length > 0 && !editor.open && !deleting && !journalTask && !addingPhotos;
+  const asking = focused && overdue.length > 0 && !editor.open && !deleting && !journalTask && !addingPhotos && !dayCard;
   const loadFailed = isError && !clockTasks.length;
 
   const openEditor = async (task: ClockTask | null) => {
@@ -195,6 +198,11 @@ export default function ClockScreen() {
               <Text variant="label" muted>Show {hiddenToday.length} hidden</Text>
             </Tap>
           )}
+          {visible.length > 0 && (
+            <View style={{ marginLeft: hiddenToday.length ? undefined : 'auto' }}>
+              <PictureButton size={40} label="Share your day" onPress={() => setDayCard(cardFromDay(visible, now))} />
+            </View>
+          )}
         </View>
 
         {isPending ? (
@@ -255,6 +263,7 @@ export default function ClockScreen() {
         onClose={() => markAsked(overdue)}
         onAllowed={() => void refresh()}
       />
+      <CardSheet card={dayCard} onClose={() => setDayCard(null)} />
       <JournalEntrySheet task={journalTask} startEditing onClose={() => setJournalTask(null)} />
     </>
   );

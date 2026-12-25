@@ -6,7 +6,8 @@ import { confirm, toast } from '@/components/feedback';
 import { ErrorNote, Row } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { Sheet } from '@/components/Sheet';
-import type { Post } from '@/lib/types';
+import { withNames } from '@/lib/people';
+import type { Post, Tagged } from '@/lib/types';
 import { useRefreshTasks } from '@/state/data';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -16,22 +17,26 @@ import { usePatchPost } from './posts';
 import { SongPart } from './SongPart';
 import { SongPill } from './SongPill';
 import { SongSheet } from './SongSheet';
+import { TagSheet } from './TagSheet';
 
 const DRAFT = 'draft';
 
-export const extrasOf = (from?: Partial<PostExtras>): PostExtras => ({ song: from?.song ?? null, place: from?.place ?? null });
+export const extrasOf = (from?: Partial<PostExtras>): PostExtras => ({ song: from?.song ?? null, place: from?.place ?? null, people: from?.people ?? [] });
+
+const ids = (people: Tagged[]) => people.map((p) => p._id).join();
 
 /** Only the ones that changed. */
 export const changedExtras = (before: PostExtras, after: PostExtras): Partial<PostExtras> => ({
   ...(JSON.stringify(before.song) !== JSON.stringify(after.song) && { song: after.song }),
   ...(before.place !== after.place && { place: after.place }),
+  ...(ids(before.people) !== ids(after.people) && { people: after.people }),
 });
 
-/** Adds a song and a place to a post or Journal entry. */
+/** Adds a song, a place and friends to a post or Journal entry. */
 export function ExtrasPanel({ value, onChange }: { value: PostExtras; onChange: (value: PostExtras) => void }) {
   const { c } = useTheme();
-  const [open, setOpen] = useState<'song' | 'place' | null>(null);
-  const { song, place } = value;
+  const [open, setOpen] = useState<'song' | 'place' | 'people' | null>(null);
+  const { song, place, people } = value;
   const remove = (label: string, onPress: () => void) => <CircleButton size={36} icon="close" label={label} color={c.panel} onPress={onPress} />;
   return (
     <Panel style={{ gap: space.xs }}>
@@ -50,13 +55,21 @@ export function ExtrasPanel({ value, onChange }: { value: PostExtras; onChange: 
         onPress={() => setOpen('place')}
         right={place ? <CircleButton size={36} icon="close" label="Remove place" onPress={() => onChange({ ...value, place: null })} /> : undefined}
       />
+      <Row
+        icon="group"
+        title={people.length ? withNames(people) : 'Tag friends'}
+        hint={people.length ? 'Tap to change' : 'Who was with you?'}
+        onPress={() => setOpen('people')}
+        right={people.length ? <CircleButton size={36} icon="close" label="Remove tags" onPress={() => onChange({ ...value, people: [] })} /> : undefined}
+      />
       <SongSheet visible={open === 'song'} onClose={() => setOpen(null)} onPick={(next) => onChange({ ...value, song: next })} />
       <PlaceSheet visible={open === 'place'} value={place} onClose={() => setOpen(null)} onPick={(next) => onChange({ ...value, place: next })} />
+      <TagSheet visible={open === 'people'} value={people} onClose={() => setOpen(null)} onPick={(next) => onChange({ ...value, people: next })} />
     </Panel>
   );
 }
 
-/** Song and place for a post that mirrors one Journal entry. Null `post` means closed. */
+/** Song, place and friends for a post that mirrors one Journal entry. Null `post` means closed. */
 export function ExtrasSheet({ post, onClose }: { post: Post | null; onClose: () => void }) {
   return post ? <Extras key={post._id} post={post} onClose={onClose} /> : null;
 }
@@ -83,7 +96,7 @@ function Extras({ post, onClose }: { post: Post; onClose: () => void }) {
     setError(null);
     try {
       const { song, place } = await api.updatePost(post._id, changedExtras(extrasOf(post), value));
-      patch(post._id, { song, place });
+      patch(post._id, { song, place, people: value.people });
       refresh().catch(() => {}); // the Journal entry changed too
       stopSong();
       toast('Post updated');
@@ -95,7 +108,7 @@ function Extras({ post, onClose }: { post: Post; onClose: () => void }) {
   };
 
   return (
-    <Sheet visible onClose={close} title="Song and place" action={{ label: 'Save', onPress: save, loading: busy }}>
+    <Sheet visible onClose={close} title="Song, place and friends" action={{ label: 'Save', onPress: save, loading: busy }}>
       <ErrorNote message={error} />
       <ExtrasPanel value={value} onChange={setValue} />
     </Sheet>

@@ -1,4 +1,4 @@
-// The song and place a task or post can have.
+// The song, place and people a task or post can have.
 const mongoose = require('mongoose');
 
 // Only links to Apple's own servers, so a post can't make readers' phones load anything else
@@ -34,4 +34,7 @@ const songSchema = new mongoose.Schema({
 // Just a name the author chose. Coordinates are never stored.
 const placeField = { type: String, trim: true, maxlength: 80 };
 
-module.exports = { songSchema, placeField, PREVIEW_SECONDS };
+// Friends who were there. Undefined until some are picked.
+const peopleField = { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], default: undefined };
+
+module.exports = { songSchema, placeField, peopleField, PREVIEW_SECONDS };

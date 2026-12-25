@@ -8,10 +8,10 @@ import { Text } from '@/components/Text';
 import { CharacterPicture } from '@/features/character/Character';
 import { StatusPill } from '@/features/character/StatusPill';
 import type { Look } from '@/lib/character';
+import { fullName } from '@/lib/people';
 import type { Person } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
-import { fullName } from './PersonRow';
 
 export type StatItem = { label: string; value?: number; onPress?: () => void };
 

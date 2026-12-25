@@ -75,6 +75,9 @@ function Profile({ person, reload }: { person: PersonDetails; reload: () => Prom
             {followsYou === 'pending' && !blocked && (
               <Button label="Accept follow request" icon="check" loading={actions.busy} onPress={actions.accept} />
             )}
+            {friends && (
+              <Button label="Message" icon="chat-bubble-outline" onPress={() => router.push({ pathname: '/chat/[id]', params: { id: person._id } })} />
+            )}
             <FollowButton person={person} large />
           </ProfileCard>
         }

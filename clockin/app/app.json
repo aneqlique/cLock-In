@@ -11,11 +11,15 @@
       "bundleIdentifier": "com.aneqlique.clockin",
       "supportsTablet": false,
       "config": { "usesNonExemptEncryption": false },
-      "infoPlist": { "NSLocalNetworkUsageDescription": "Connect to the cLock-In server on your network." }
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Connect to the cLock-In server on your network.",
+        "LSApplicationQueriesSchemes": ["instagram-stories"]
+      }
     },
     "android": {
       "package": "com.aneqlique.clockin",
-      "adaptiveIcon": { "backgroundColor": "#EAE6E0", "foregroundImage": "./assets/adaptive-icon.png" }
+      "adaptiveIcon": { "backgroundColor": "#EAE6E0", "foregroundImage": "./assets/adaptive-icon.png" },
+      "blockedPermissions": ["android.permission.READ_MEDIA_VISUAL_USER_SELECTED"]
     },
     "plugins": [
       "expo-router",
@@ -28,6 +32,11 @@
         "photosPermission": "Add photos to your journal entries and profile.",
         "cameraPermission": "Take photos for your tasks and journal entries.",
         "microphonePermission": false
+      }],
+      ["expo-media-library", {
+        "photosPermission": "Add photos to your journal entries and profile.",
+        "savePhotosPermission": "Save pictures of your tasks and your day.",
+        "granularPermissions": []
       }],
       ["expo-audio", {
         "microphonePermission": false,

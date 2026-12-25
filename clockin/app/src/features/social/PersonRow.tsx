@@ -5,15 +5,13 @@ import { Avatar } from '@/components/Avatar';
 import { CircleButton, Icon } from '@/components/buttons';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
+import { fullName } from '@/lib/people';
 import type { Person } from '@/lib/types';
 import { useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 import { FollowButton } from './FollowButton';
 import { useRelationActions } from './people';
-
-export const fullName = (p: { firstName: string; lastName: string; username: string }) =>
-  `${p.firstName} ${p.lastName}`.trim() || p.username;
 
 /** Someone in a list. Tap to open their profile. */
 export function PersonRow({ person, right }: { person: Person; right?: ReactNode }) {

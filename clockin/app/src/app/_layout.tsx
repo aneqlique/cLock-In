@@ -69,6 +69,8 @@ function Navigator() {
           <Stack.Screen name="categories" />
           <Stack.Screen name="post/[id]" />
           <Stack.Screen name="people" />
+          <Stack.Screen name="messages" />
+          <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="blocked" />
           <Stack.Screen name="user/[id]" />
           <Stack.Screen name="connections/[id]" />

@@ -8,6 +8,7 @@ const postRoutes = require('./routes/postRoutes');
 const peopleRoutes = require('./routes/peopleRoutes');
 const momentRoutes = require('./routes/momentRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const messageRoutes = require('./routes/messageRoutes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -25,6 +26,7 @@ app.use('/api/posts', postRoutes);
 app.use('/api/people', peopleRoutes);
 app.use('/api/moments', momentRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/messages', messageRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

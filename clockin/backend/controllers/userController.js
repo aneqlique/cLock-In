@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Task = require('../models/Task');
+const Message = require('../models/Message');
 const Moment = require('../models/Moment');
 const Notification = require('../models/Notification');
 const Post = require('../models/Post');
@@ -107,6 +108,8 @@ const deleteUser = async (req, res) => {
   await Task.deleteMany({ user: userId });
   await Post.deleteMany({ userId });
   await Moment.deleteMany({ userId });
+  await Message.deleteMany({ $or: [{ from: userId }, { to: userId }] });
+  await Promise.all([Post, Task].map((model) => model.updateMany({ people: userId }, { $pull: { people: userId } })));
   await Follow.deleteMany({ $or: [{ from: userId }, { to: userId }] });
   await Notification.deleteMany({ $or: [{ from: userId }, { to: userId }] });
   await Block.deleteMany({ $or: [{ from: userId }, { to: userId }] });

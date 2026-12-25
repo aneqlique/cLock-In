@@ -1,5 +1,5 @@
 import { preparePhoto } from '@/lib/photos';
-import type { Audience, Comment, FeedScope, Moment, MomentPerson, Notification, Person, PersonDetails, Post, Relation, RepeatRule, Series, Song, Task, TaskInput, TaskUpdate, User } from '@/lib/types';
+import type { Audience, Chat, Comment, FeedScope, Message, Moment, MomentPerson, Notification, Person, PersonDetails, Post, Relation, RepeatRule, Series, Song, Tagged, Task, TaskInput, TaskUpdate, User } from '@/lib/types';
 import { request } from './client';
 
 export { ApiError, errorMessage } from './client';
@@ -8,8 +8,11 @@ export type RegisterInput = Pick<User, 'firstName' | 'lastName' | 'email' | 'use
 export type UserUpdate = Partial<Omit<User, '_id'>>;
 
 /** null takes the song or place off */
-export type PostExtras = { song: Song | null; place: string | null };
+export type PostExtras = { song: Song | null; place: string | null; people: Tagged[] };
 export type PostUpdate = Partial<{ taskIds: string[]; timeZone: string; caption: string; audience: Audience } & PostExtras>;
+
+/** The server only wants the ids of tagged friends. */
+const withIds = <T extends { people?: Tagged[] }>({ people, ...rest }: T) => ({ ...rest, ...(people && { people: people.map((p) => p._id) }) });
 
 export const api = {
   register: (input: RegisterInput) => request<User>('POST', '/users', input),
@@ -21,7 +24,7 @@ export const api = {
   /** Also creates that day's repeating tasks. Returns all of the user's tasks. */
   tasks: (date: string) => request<{ tasks: Task[] }>('GET', `/tasks?date=${date}`).then((r) => r.tasks),
   createTask: (input: TaskInput & { date: string }) => request<Task>('POST', '/tasks', input),
-  updateTask: (id: string, updates: TaskUpdate) => request<Task>('PUT', `/tasks/${id}`, updates),
+  updateTask: (id: string, updates: TaskUpdate) => request<Task>('PUT', `/tasks/${id}`, withIds(updates)),
   /** For a repeating task this deletes only that day. */
   deleteTask: (id: string) => request<void>('DELETE', `/tasks/${id}`),
 
@@ -38,6 +41,9 @@ export const api = {
 
   feed: (scope: FeedScope) => request<Post[]>('GET', `/posts?scope=${scope}`),
   postsOf: (userId: string) => request<Post[]>('GET', `/posts?userId=${userId}`),
+  post: (id: string) => request<Post>('GET', `/posts/${id}`),
+  /** Takes your own tag off someone's post */
+  removeMyTag: (postId: string) => request<{ message: string }>('DELETE', `/posts/${postId}/tag`),
   toggleLike: (postId: string) =>
     request<{ likes: number; likedBy: string[] }>('POST', `/posts/${postId}/like`),
   comments: (postId: string) => request<Comment[]>('GET', `/posts/${postId}/comments`),
@@ -45,14 +51,22 @@ export const api = {
     request<{ comments: Comment[] }>('POST', `/posts/${postId}/comment`, { comment }),
 
   /** One post with several finished tasks from the same day, in this time zone */
-  createPost: (body: { taskIds: string[]; timeZone: string; caption: string; audience: Audience } & PostExtras) => request<Post>('POST', '/posts/group', body),
-  updatePost: (id: string, body: PostUpdate) => request<Post>('PUT', `/posts/${id}`, body),
+  createPost: (body: { taskIds: string[]; timeZone: string; caption: string; audience: Audience } & PostExtras) => request<Post>('POST', '/posts/group', withIds(body)),
+  updatePost: (id: string, body: PostUpdate) => request<Post>('PUT', `/posts/${id}`, withIds(body)),
   deletePost: (id: string) => request<{ message: string }>('DELETE', `/posts/${id}`),
 
   /** `date` is the local day, for streaks. */
   moments: (date: string) => request<MomentPerson[]>('GET', `/moments?date=${date}`),
   shareMoment: (body: { taskId: string; image: string; note: string; date: string }) => request<Moment>('POST', '/moments', body),
   deleteMoment: (id: string) => request<{ message: string }>('DELETE', `/moments/${id}`),
+
+  chats: () => request<Chat[]>('GET', '/messages'),
+  /** Newest first. `before` is the oldest message you already have. */
+  messages: (personId: string, before?: string) =>
+    request<{ messages: Message[]; more: boolean }>('GET', `/messages/${personId}${before ? `?before=${before}` : ''}`),
+  sendMessage: (personId: string, body: { text?: string; postId?: string }) => request<Message>('POST', `/messages/${personId}`, body),
+  readMessages: (personId: string) => request<{ message: string }>('POST', `/messages/${personId}/read`),
+  deleteMessage: (personId: string, id: string) => request<{ message: string }>('DELETE', `/messages/${personId}/${id}`),
 
   notifications: () => request<Notification[]>('GET', '/notifications'),
   readNotifications: () => request<{ message: string }>('POST', '/notifications/read'),
