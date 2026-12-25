@@ -6,6 +6,7 @@ import { shortCount } from '../count';
 import { findCategory, READY_MADE } from '../categories';
 import { cropRect, dragLimit, UNTOUCHED } from '../crop';
 import { dateKey, formatDuration, formatRange, parseDateKey } from '../dates';
+import { withNames } from '../people';
 import { planReminders, taskAlerts } from '../reminders';
 import { hasEnded, occursOn, repeatLabel, seriesOverlaps } from '../series';
 import { coversMinute, findOverlap, isOnClock, overdueTasks, toClockTask } from '../tasks';
@@ -204,4 +205,12 @@ test('task alerts are the reminders that went off for tasks still open', () => {
   expect(kinds(at(10))).toEqual(['ended']);
   expect(kinds(at(10), { status: 'completed' })).toEqual([]);
   expect(taskAlerts([make({}), make({ _id: 'b', timeRange: '10:00-11:00' })], at(11)).map((a) => a.task.id)).toEqual(['b', 'a']);
+});
+
+test('tagged friends are named, then counted', () => {
+  const person = (firstName: string, username = 'x') => ({ firstName, lastName: '', username });
+  expect(withNames([])).toBe('');
+  expect(withNames([person('Bo')])).toBe('with Bo');
+  expect(withNames([person('Bo'), person('', 'cy')])).toBe('with Bo and cy');
+  expect(withNames([person('Bo'), person('Cy'), person('Di')])).toBe('with Bo and 2 others');
 });

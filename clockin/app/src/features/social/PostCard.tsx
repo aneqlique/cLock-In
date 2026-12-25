@@ -12,6 +12,7 @@ import { Text } from '@/components/Text';
 import { categoryIcon, postCategory, type IconName } from '@/lib/categories';
 import { shortCount } from '@/lib/count';
 import { formatRange, timeAgo } from '@/lib/dates';
+import { withNames } from '@/lib/people';
 import type { Post, PostTask } from '@/lib/types';
 import { useCategories } from '@/state/data';
 import { useUse24h, useUser } from '@/state/session';
@@ -19,6 +20,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 import { authorIdOf } from './posts';
 import { PostSong } from './SongPill';
+import { TaggedSheet } from './TagSheet';
 
 const NOTE_LINES = 3;
 
@@ -27,7 +29,7 @@ type Props = {
   onLike: (post: Post) => void;
   onComments: (post: Post) => void;
   onPhoto: (images: string[], index: number) => void;
-  /** Opens the menu on your own posts */
+  /** Opens the menu on your own posts and the ones you're tagged in */
   onMore: (post: Post) => void;
 };
 
@@ -47,6 +49,8 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
   const category = authorIdOf(post) === me ? byKey(post.category) : postCategory(post);
   const tasks = post.tasks ?? [];
   const grouped = tasks.length > 0;
+  const people = post.people ?? [];
+  const [showTagged, setShowTagged] = useState(false);
   const forFriends = post.audience === 'friends';
   const [photo, setPhoto] = useState(0);
   const burst = useSharedValue(0);
@@ -65,8 +69,8 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
   };
 
   const authorId = authorIdOf(post);
-  const openAuthor = () =>
-    authorId === me ? router.navigate('/profile') : router.navigate({ pathname: '/user/[id]', params: { id: authorId } });
+  const openPerson = (id: string) =>
+    id === me ? router.navigate('/profile') : router.navigate({ pathname: '/user/[id]', params: { id } });
 
   return (
     <View>
@@ -76,7 +80,7 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
           disabled={!authorId}
           accessibilityLabel={`${username}, ${timeAgo(post.createdAt)}${forFriends ? ', friends only' : ''}${post.place ? `, at ${post.place}` : ''}`}
           accessibilityHint="Opens the profile"
-          onPress={openAuthor}
+          onPress={() => openPerson(authorId)}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}
         >
           <Avatar uri={post.profilePicture || author?.profilePicture} name={username} size={46} color={c.panel} />
@@ -98,8 +102,21 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
             <CategoryChip category={category} />
           </View>
         )}
-        {authorId === me && <CircleButton size={40} color={c.panel} icon="more-horiz" label="Post options" onPress={() => onMore(post)} />}
+        {(authorId === me || people.some((p) => p._id === me)) && <CircleButton size={40} color={c.panel} icon="more-horiz" label="Post options" onPress={() => onMore(post)} />}
       </View>
+
+      {people.length > 0 && (
+        <Tap
+          hitSlop={8}
+          accessibilityLabel={`Tagged: ${withNames(people)}`}
+          onPress={() => (people.length === 1 ? openPerson(people[0]._id) : setShowTagged(true))}
+          style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, marginTop: -space.sm, marginLeft: space.lg + 46 + space.md, marginRight: space.lg, paddingBottom: space.md }}
+        >
+          <Icon name="group" size={14} color={c.textMuted} />
+          <Text variant="small" muted numberOfLines={1} style={{ flexShrink: 1 }}>{withNames(people)}</Text>
+        </Tap>
+      )}
+      <TaggedSheet people={people} visible={showTagged} onClose={() => setShowTagged(false)} onOpen={openPerson} />
 
       {post.song && (
         <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>

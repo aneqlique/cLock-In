@@ -16,6 +16,7 @@ import { SongPill } from '@/features/social/SongPill';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
 import { formatDay, formatRange, parseRange, toHHmm } from '@/lib/dates';
+import { withNames } from '@/lib/people';
 import { entryDate } from '@/lib/tasks';
 import type { Task } from '@/lib/types';
 import { useCategories, usePatchTask, useRefreshTasks, useTasks } from '@/state/data';
@@ -233,6 +234,7 @@ function EntryDetails({ task, onEdit }: { task: Task; onEdit: () => void }) {
           <Badge icon="schedule" label={formatRange(task.timeRange, use24h)} color={c.circle} />
           {date && <Badge icon="event" label={`${formatDay(date)}, ${date.getFullYear()}`} color={c.circle} />}
           {!!task.place && <Badge icon="place" label={task.place} color={c.circle} />}
+          {!!task.people?.length && <Badge icon="group" label={withNames(task.people)} color={c.circle} />}
           {(task.setPublic || !inPost) && <Badge icon={shared.icon} label={shared.label} color={task.setPublic ? undefined : c.circle} />}
           {inPost && <Badge icon="collections" label="In a post" />}
         </View>

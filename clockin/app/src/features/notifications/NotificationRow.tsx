@@ -16,6 +16,7 @@ const KINDS: Record<Notification['kind'], { icon: IconName; says: (n: Notificati
   accepted: { icon: 'check', says: () => 'accepted your follow request' },
   like: { icon: 'favorite', says: (n) => `liked your post${about(n.title)}` },
   comment: { icon: 'chat-bubble', says: (n) => `commented on${about(n.title) || ' your post'}` },
+  tag: { icon: 'group', says: (n) => `tagged you in${about(n.title) || ' a post'}` },
   moment: { icon: 'photo-camera', says: (n) => `shared a moment${about(n.title)}` },
 };
 
