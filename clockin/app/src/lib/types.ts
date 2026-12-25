@@ -166,3 +166,15 @@ export type Notification = {
   read: boolean;
   createdAt: string;
 };
+
+/** One message in a chat. `post` is null when it's gone or you can't see it. */
+export type Message = {
+  _id: string;
+  /** Who sent it */
+  from: string;
+  text: string;
+  post?: { _id: string; title: string; image?: string; username: string } | null;
+  createdAt: string;
+};
+
+export type Chat = { person: Person; last: Message; unread: number };

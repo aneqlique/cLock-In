@@ -1,5 +1,5 @@
 import { preparePhoto } from '@/lib/photos';
-import type { Audience, Comment, FeedScope, Moment, MomentPerson, Notification, Person, PersonDetails, Post, Relation, RepeatRule, Series, Song, Tagged, Task, TaskInput, TaskUpdate, User } from '@/lib/types';
+import type { Audience, Chat, Comment, FeedScope, Message, Moment, MomentPerson, Notification, Person, PersonDetails, Post, Relation, RepeatRule, Series, Song, Tagged, Task, TaskInput, TaskUpdate, User } from '@/lib/types';
 import { request } from './client';
 
 export { ApiError, errorMessage } from './client';
@@ -59,6 +59,14 @@ export const api = {
   moments: (date: string) => request<MomentPerson[]>('GET', `/moments?date=${date}`),
   shareMoment: (body: { taskId: string; image: string; note: string; date: string }) => request<Moment>('POST', '/moments', body),
   deleteMoment: (id: string) => request<{ message: string }>('DELETE', `/moments/${id}`),
+
+  chats: () => request<Chat[]>('GET', '/messages'),
+  /** Newest first. `before` is the oldest message you already have. */
+  messages: (personId: string, before?: string) =>
+    request<{ messages: Message[]; more: boolean }>('GET', `/messages/${personId}${before ? `?before=${before}` : ''}`),
+  sendMessage: (personId: string, body: { text?: string; postId?: string }) => request<Message>('POST', `/messages/${personId}`, body),
+  readMessages: (personId: string) => request<{ message: string }>('POST', `/messages/${personId}/read`),
+  deleteMessage: (personId: string, id: string) => request<{ message: string }>('DELETE', `/messages/${personId}/${id}`),
 
   notifications: () => request<Notification[]>('GET', '/notifications'),
   readNotifications: () => request<{ message: string }>('POST', '/notifications/read'),
