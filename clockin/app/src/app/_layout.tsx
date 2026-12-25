@@ -67,7 +67,6 @@ function Navigator() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="categories" />
-          <Stack.Screen name="notifications" />
           <Stack.Screen name="post/[id]" />
           <Stack.Screen name="people" />
           <Stack.Screen name="blocked" />

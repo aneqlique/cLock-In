@@ -4,10 +4,10 @@ import Svg from 'react-native-svg';
 import { ClockFace } from '@/features/clock/Dial';
 import { useMoments } from '@/features/moments/moments';
 import { isOnClock } from '@/lib/tasks';
-import { useClockTasks, useNow } from '@/state/data';
+import { useCategories, useClockTasks, useNow } from '@/state/data';
 import { useUse24h, useUser } from '@/state/session';
 import { startWidgetRefresh } from './background';
-import { updateClock, updateMoment, updateTodo } from './update';
+import { updateCharacter, updateClock, updateMoment, updateTodo } from './update';
 
 // Widgets have little memory, so the pictures are 640 pixels wide on every screen
 const PIXELS = 640;
@@ -27,8 +27,9 @@ const report = (e: unknown) => {
 export function WidgetSync() {
   const { data, clockTasks } = useClockTasks();
   const { data: people } = useMoments();
-  const { _id: me } = useUser();
+  const { _id: me, character } = useUser();
   const use24h = useUse24h();
+  const { byKey } = useCategories();
   const now = useNow();
   const halfHour = Math.floor(now.getTime() / 1_800_000);
   const today = useMemo(() => clockTasks.filter((t) => isOnClock(t, new Date(halfHour * 1_800_000))), [clockTasks, halfHour]);
@@ -59,6 +60,12 @@ export function WidgetSync() {
       clearTimeout(timer);
     };
   }, [data, clockTasks, use24h, halfHour]);
+
+  useEffect(() => {
+    if (!data) return;
+    const timer = setTimeout(() => void updateCharacter(clockTasks, byKey, character).catch(report), 800);
+    return () => clearTimeout(timer);
+  }, [data, clockTasks, byKey, halfHour, character]);
 
   useEffect(() => {
     if (people) updateMoment(people, me, use24h).catch(report);

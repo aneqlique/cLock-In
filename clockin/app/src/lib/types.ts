@@ -43,6 +43,8 @@ export type NotificationSettings = {
   ringtone: string;
 };
 
+export type CharacterKind = 'boy' | 'girl';
+
 export type User = {
   _id: string;
   firstName: string;
@@ -54,6 +56,11 @@ export type User = {
   isPrivate?: boolean;
   /** False until a new account finishes its first setup */
   onboarded?: boolean;
+  /** Friends can see your status. On unless it's false. */
+  shareStatus?: boolean;
+  /** Not there on accounts from before the girl version */
+  character?: CharacterKind;
+  timeZone?: string;
   theme: 'light' | 'dark' | 'system';
   timeFormat: '12h' | '24h';
   notificationSettings: NotificationSettings;
@@ -117,6 +124,8 @@ export type Person = Pick<User, '_id' | 'username' | 'firstName' | 'lastName' | 
 };
 
 export type PersonDetails = Person & {
+  /** Only for friends who share it */
+  status?: Status | null;
   canSeePosts: boolean;
   counts: { followers: number; following: number; friends: number; posts: number };
 };
@@ -129,7 +138,10 @@ export type Moment = Pick<Post, '_id' | 'taskTitle' | 'category' | 'categoryLabe
 };
 
 /** `streak` counts days in a row on which you both shared a moment. */
-export type MomentPerson = { user: Pick<User, '_id' | 'username' | 'firstName' | 'profilePicture'>; streak: number; moments: Moment[] };
+export type MomentPerson = { user: Pick<User, '_id' | 'username' | 'firstName' | 'profilePicture'>; streak: number; moments: Moment[]; status?: Status | null };
+
+/** What someone is up to: the kind of task, never the task itself. */
+export type Status = { character?: CharacterKind; category: { key: string; name: string } | null; night: boolean; allDone: boolean };
 
 /** Something someone did that you might want to know about. */
 export type Notification = {

@@ -9,30 +9,19 @@ import { toast } from '@/components/feedback';
 import { Field, FieldLabel, Row, Toggle } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { Text } from '@/components/Text';
+import { CharacterPicker } from '@/features/character/CharacterPicker';
 import { ClockStylePicker } from '@/features/settings/ClockStylePicker';
 import { PhotoPicker } from '@/features/social/EditProfileSheet';
-import { categoryIcon, DEFAULT_CATEGORIES } from '@/lib/categories';
+import { categoryIcon, DEFAULT_CATEGORIES, MAX_CATEGORIES, READY_MADE } from '@/lib/categories';
 import { requestReminderPermission } from '@/lib/notifications';
-import type { Category } from '@/lib/types';
 import { useSession, useUser } from '@/state/session';
 import { useTheme, type ThemeMode } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 
-const SUGGESTIONS: Category[] = [
-  ...DEFAULT_CATEGORIES,
-  { key: 'gym', name: 'Gym', color: 1, icon: 'fitness' },
-  { key: 'reading', name: 'Reading', color: 0, icon: 'book' },
-  { key: 'coding', name: 'Coding', color: 1, icon: 'code' },
-  { key: 'art', name: 'Art', color: 2, icon: 'brush' },
-  { key: 'music', name: 'Music', color: 0, icon: 'music' },
-  { key: 'food', name: 'Food', color: 2, icon: 'food' },
-  { key: 'errands', name: 'Errands', color: 0, icon: 'cart' },
-  { key: 'friends', name: 'Friends', color: 2, icon: 'people' },
-];
-
 const STEPS = [
   { title: 'Say hello', hint: 'This is how friends will see you.' },
-  { title: 'What fills your days?', hint: 'Pick the categories for your tasks. You can add your own later.' },
+  { title: 'Meet your character', hint: 'It dresses for whatever you are doing. You can switch any time in Settings.' },
+  { title: 'What fills your days?', hint: 'Each one has its own outfit for your character. You can add your own later.' },
   { title: 'Your clock', hint: 'Choose how it looks. You can change it any time.' },
   { title: 'Stay on time', hint: 'A nudge before a task ends, and one when its time is up.' },
 ];
@@ -69,7 +58,7 @@ export default function WelcomeScreen() {
     Keyboard.dismiss();
     const forward = () => setStep(step + 1);
     if (step === 0) return leave({ bio: bio.trim() }, forward);
-    if (step === 1) return leave({ categories: SUGGESTIONS.filter((cat) => picked.includes(cat.key)) }, forward);
+    if (step === 2) return leave({ categories: READY_MADE.filter((cat) => picked.includes(cat.key)) }, forward);
     forward();
   };
   // Saving this opens the app
@@ -106,8 +95,14 @@ export default function WelcomeScreen() {
   } else if (step === 1) {
     content = (
       <Panel>
+        <CharacterPicker value={user.character} onChange={(character) => void save({ character })} width={130} />
+      </Panel>
+    );
+  } else if (step === 2) {
+    content = (
+      <Panel>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {SUGGESTIONS.map((cat) => {
+          {READY_MADE.map((cat) => {
             const on = picked.includes(cat.key);
             return (
               <Chip
@@ -116,7 +111,11 @@ export default function WelcomeScreen() {
                 icon={categoryIcon(cat.icon)}
                 tone="accent"
                 selected={on}
-                onPress={() => setPicked(on ? picked.filter((k) => k !== cat.key) : [...picked, cat.key])}
+                onPress={() => {
+                  if (on) setPicked(picked.filter((k) => k !== cat.key));
+                  else if (picked.length < MAX_CATEGORIES) setPicked([...picked, cat.key]);
+                  else toast(`You can have up to ${MAX_CATEGORIES} categories.`);
+                }}
               />
             );
           })}
@@ -124,7 +123,7 @@ export default function WelcomeScreen() {
         {!picked.length && <Text variant="small" muted style={{ paddingTop: space.md }}>Pick at least one.</Text>}
       </Panel>
     );
-  } else if (step === 2) {
+  } else if (step === 3) {
     content = (
       <Panel style={{ gap: space.lg }}>
         <ClockStylePicker />
@@ -187,7 +186,7 @@ export default function WelcomeScreen() {
             <Button label="Not now" variant="secondary" disabled={busy} onPress={finish} />
           </>
         ) : (
-          <Button label="Next" loading={busy} disabled={step === 1 && !picked.length} onPress={next} />
+          <Button label="Next" loading={busy} disabled={step === 2 && !picked.length} onPress={next} />
         )}
       </View>
     </KeyboardAvoidingView>

@@ -1,6 +1,6 @@
 import { addDays, dateKey } from './dates';
 import { occursOn, seriesTimes } from './series';
-import { rangeOn, type ClockTask } from './tasks';
+import { overdueTasks, rangeOn, type ClockTask } from './tasks';
 import type { Series } from './types';
 
 /** `minutesBefore` 0 is the check-in when a task's time is over. */
@@ -36,4 +36,19 @@ export function planReminders(tasks: ClockTask[], series: Series[], now: Date, d
     }
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, limit);
+}
+
+/** A reminder that has already gone off, for the notifications page. */
+export type TaskAlert = { id: string; task: ClockTask; kind: 'ending' | 'ended'; at: Date };
+
+/** Unfinished tasks whose reminder time has come or whose time is over, newest first. Each task is there once. */
+export function taskAlerts(tasks: ClockTask[], now: Date): TaskAlert[] {
+  const alert = (task: ClockTask, kind: TaskAlert['kind'], at: Date): TaskAlert => ({ id: `${kind}-${task.id}-${at.getTime()}`, task, kind, at });
+  const ended = overdueTasks(tasks, now).map((t) => alert(t, 'ended', t.end));
+  const ending = tasks.flatMap((t) => {
+    if (t.done || t.end <= now || !t.raw.alarm?.enabled) return [];
+    const at = new Date(t.end.getTime() - t.raw.alarm.minutesBefore * 60000);
+    return at <= now ? [alert(t, 'ending', at)] : [];
+  });
+  return [...ended, ...ending].sort((a, b) => b.at.getTime() - a.at.getTime());
 }

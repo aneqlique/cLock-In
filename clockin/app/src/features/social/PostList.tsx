@@ -1,11 +1,12 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useCallback, useState, type ReactElement, type ReactNode } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { useCallback, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorMessage } from '@/api';
 import { EmptyState, Skeleton } from '@/components/feedback';
 import { ImageViewer } from '@/components/photos/ImageViewer';
-import { NAV_SPACE } from '@/components/Screen';
+import { BEHIND_HEADER, NAV_SPACE, OverList } from '@/components/Screen';
+import { useTabReselect } from '@/lib/reselect';
 import type { Post } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -29,6 +30,12 @@ type Props = {
   instead?: ReactElement;
 };
 
+/** A thin line from edge to edge between posts. */
+function Divider() {
+  const { c } = useTheme();
+  return <View style={{ height: StyleSheet.hairlineWidth, marginHorizontal: -space.xs, backgroundColor: c.outline }} />;
+}
+
 /** A page of posts, with likes, comments and the photo viewer wired up. */
 export function PostList({ header, top, query, onRefresh, empty, errorTitle, tabs = true, instead }: Props) {
   const { c } = useTheme();
@@ -49,6 +56,8 @@ export function PostList({ header, top, query, onRefresh, empty, errorTitle, tab
       setRefreshing(false);
     }
   };
+  const list = useRef<FlatList<Post>>(null);
+  useTabReselect(() => list.current?.scrollToOffset({ offset: 0 }), refreshing ? undefined : () => void refresh());
   const openComments = useCallback((post: Post) => setCommentsFor(post._id), []);
   const openPhoto = useCallback((images: string[], index: number) => setViewer({ images, index }), []);
 
@@ -65,17 +74,20 @@ export function PostList({ header, top, query, onRefresh, empty, errorTitle, tab
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {header}
+      <OverList>{header}</OverList>
       <FlatList
+        ref={list}
+        style={BEHIND_HEADER.style}
         data={instead ? [] : (query.data ?? [])}
         {...autoplay}
         keyExtractor={(p) => p._id}
         renderItem={({ item }) => <PostCard post={item} onLike={like} onComments={openComments} onPhoto={openPhoto} onMore={setMenuFor} />}
+        ItemSeparatorComponent={Divider}
         ListHeaderComponent={top}
         ListEmptyComponent={placeholder}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.textMuted} />}
-        contentContainerStyle={{ padding: space.xs, gap: space.xs, paddingBottom: insets.bottom + (tabs ? NAV_SPACE : space.xl) }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.textMuted} progressViewOffset={BEHIND_HEADER.top} />}
+        contentContainerStyle={{ padding: space.xs, paddingTop: BEHIND_HEADER.top, gap: space.xs, paddingBottom: insets.bottom + (tabs ? NAV_SPACE : space.xl) }}
       />
       <CommentsSheet postId={commentsFor} onClose={() => setCommentsFor(null)} />
       <PostMenu post={menuFor} onClose={() => setMenuFor(null)} />

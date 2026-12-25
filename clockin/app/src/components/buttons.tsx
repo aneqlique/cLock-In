@@ -1,4 +1,5 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import type { ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { IconName } from '@/lib/categories';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -13,9 +14,11 @@ export function Icon({ name, size = 22, color }: { name: IconName; size?: number
 
 /** Round icon button. `active` makes it the solid accent. */
 export function CircleButton({
-  icon, label, onPress, size = 48, active, color, iconColor, dot, disabled, style,
+  icon, children, label, onPress, size = 48, active, color, iconColor, dot, disabled, style,
 }: {
-  icon: IconName;
+  icon?: IconName;
+  /** Drawn in place of an icon */
+  children?: ReactNode;
   /** Read by screen readers */
   label: string;
   onPress?: () => void;
@@ -46,7 +49,7 @@ export function CircleButton({
         style,
       ]}
     >
-      <Icon name={icon} size={size * 0.46} color={iconColor ?? (active ? c.onAccent : c.text)} />
+      {children ?? (icon && <Icon name={icon} size={size * 0.46} color={iconColor ?? (active ? c.onAccent : c.text)} />)}
       {dot && (
         <View
           style={{ position: 'absolute', top: 0, right: 2, width: 11, height: 11, borderRadius: 6, backgroundColor: dot }}

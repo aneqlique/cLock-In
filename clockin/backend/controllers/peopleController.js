@@ -6,6 +6,7 @@ const { notifyOnce } = require('../services/notificationService');
 const {
   PUBLIC_FIELDS, pair, isBlocked, blockedIds, followingIds, followerIds, friendIds, relationWith, describePeople,
 } = require('../services/relationService');
+const { statusesOf } = require('../services/statusService');
 const { audienceFilter, canSeePostsOf } = require('../services/visibilityService');
 const { HttpError } = require('../utils/http');
 
@@ -47,7 +48,9 @@ const getPerson = async (req, res) => {
     friendIds(id),
     Post.countDocuments({ userId: id, ...(await audienceFilter(req.user.id)) }),
   ]);
-  res.json({ ...user, relation, canSeePosts, counts: { followers, following, friends: friends.length, posts } });
+  // Only friends see what you're up to
+  const status = relation.friends ? (await statusesOf([id])).get(String(id)) ?? null : null;
+  res.json({ ...user, status, relation, canSeePosts, counts: { followers, following, friends: friends.length, posts } });
 };
 
 // Someone's followers, following or friends. Private accounts only show theirs to followers.

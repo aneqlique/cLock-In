@@ -1,6 +1,7 @@
+import { lookOf, statusAt, type Look } from '@/lib/character';
 import { addDays, formatClock, formatDay, startOfDay } from '@/lib/dates';
 import { isActiveAt, isOnClock, sortForClock, type ClockTask } from '@/lib/tasks';
-import type { MomentPerson } from '@/lib/types';
+import type { Category, CharacterKind, MomentPerson } from '@/lib/types';
 
 export type TodoItem = { title: string; time: string; done: boolean; now: boolean };
 export type TodoProps = { day: string; items: TodoItem[]; done: number; total: number };
@@ -11,6 +12,9 @@ export type ClockFaces = { face: string; tinted: string };
 export type ClockProps = ClockFaces & { minute: number };
 export type MomentProps = { id: string; image: string; name: string; note: string; task: string; when: string };
 
+export type CharacterProps = { image: string; label: string };
+
+export const NO_CHARACTER: CharacterProps = { image: '', label: '' };
 export const NO_TODO: TodoProps = { day: '', items: [], done: 0, total: 0 };
 export const NO_CLOCK: ClockProps = { face: '', tinted: '', minute: -1 };
 export const NO_MOMENT: MomentProps = { id: '', image: '', name: '', note: '', task: '', when: '' };
@@ -56,6 +60,20 @@ export function clockTimeline(today: ClockFaces, empty: ClockFaces, now: Date): 
       props: { ...(date < midnight ? today : empty), minute: i === steps ? -1 : date.getHours() * 60 + date.getMinutes() },
     };
   });
+}
+
+/** What the character wears from now until tomorrow morning: it changes with tasks, at night and at midnight. */
+export function characterTimeline(tasks: ClockTask[], now: Date, byKey: (key: string) => Category, kind?: CharacterKind): Entry<Look>[] {
+  const today = startOfDay(now);
+  const midnight = addDays(today, 1);
+  const hour = (day: Date, h: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h);
+  const morning = hour(midnight, 6);
+  const changes = [...tasks.flatMap((t) => [t.start, t.end]), hour(today, 6), hour(today, 21), midnight, morning]
+    .filter((d) => d > now && d <= morning)
+    .map((d) => d.getTime());
+  const entries = [now, ...[...new Set(changes)].sort((a, b) => a - b).map((t) => new Date(t))]
+    .map((date) => ({ date, props: lookOf(statusAt(tasks, date, byKey, kind)) }));
+  return entries.filter(({ props }, i) => i === 0 || props.label !== entries[i - 1].props.label || props.outfit !== entries[i - 1].props.outfit);
 }
 
 /** The newest moment from a friend, not counting your own. */

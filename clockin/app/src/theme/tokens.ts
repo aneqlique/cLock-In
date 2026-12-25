@@ -34,6 +34,7 @@ export const lightColors = {
   onSage: '#FFFFFF',
   line: '#DCD7CF',
   outline: '#B9B3AA',
+  liked: '#66703F', // a post you like: the olive, dark enough for text
   danger: '#B3261E',
   onDanger: '#FFFFFF',
   backdrop: '#00000066',
@@ -59,6 +60,7 @@ export const darkColors: Colors = {
   onSage: palette.black,
   line: '#2C2D30',
   outline: '#4A4B4F',
+  liked: '#B9C092',
   danger: '#F2827A',
   onDanger: palette.black,
   backdrop: '#000000A6',

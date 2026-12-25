@@ -7,6 +7,14 @@ const isDateString = (value) => {
 
 // A moment's calendar day in the user's time zone, e.g. "Asia/Manila"
 const dayIn = (date, timeZone) => new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' }).format(date);
+const timeIn = (date, timeZone) => new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
+
+// "14:05" as minutes since midnight, or null
+const minuteOf = (time) => {
+  const [, h, m] = /^(\d{1,2}):(\d{2})$/.exec(String(time).trim()) ?? [];
+  return h === undefined || h > 23 || m > 59 ? null : h * 60 + Number(m);
+};
+
 const isTimeZone = (value) => {
   if (typeof value !== 'string' || !value) return false;
   try {
@@ -17,7 +25,7 @@ const isTimeZone = (value) => {
   }
 };
 
-// 1 = Monday … 7 = Sunday, the same numbering Dart uses.
+// 1 = Monday … 7 = Sunday
 const isoWeekday = (dateString) => new Date(`${dateString}T00:00:00Z`).getUTCDay() || 7;
 
 const dateField = (options = {}) => ({
@@ -26,4 +34,4 @@ const dateField = (options = {}) => ({
   ...options,
 });
 
-module.exports = { isDateString, isTimeZone, dayIn, isoWeekday, dateField };
+module.exports = { isDateString, isTimeZone, dayIn, timeIn, minuteOf, isoWeekday, dateField };

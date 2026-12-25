@@ -8,7 +8,7 @@ import { Avatar } from '@/components/Avatar';
 import { Badge, CircleButton, Icon } from '@/components/buttons';
 import { confirm, EmptyState, toast, ToastHost } from '@/components/feedback';
 import { Panel } from '@/components/Panel';
-import { Photo } from '@/components/photos/Photo';
+import { WholePhoto } from '@/components/photos/Photo';
 import { Text } from '@/components/Text';
 import { categoryIcon, postCategory } from '@/lib/categories';
 import { timeAgo } from '@/lib/dates';
@@ -140,17 +140,20 @@ function Pages({ people, personId, momentId, onClose }: Props) {
 function MomentPage({ moment, onRemove }: { moment: Moment; onRemove?: (moment: Moment) => void }) {
   const { tint, onTint } = useTheme();
   const category = postCategory(moment);
+  const [box, setBox] = useState({ width: 0, height: 0 });
   return (
     <View style={{ flex: 1, gap: space.xs }}>
-      <View style={{ flex: 1 }}>
-        <Photo uri={moment.image} style={{ flex: 1, borderRadius: radius.xl }} />
-        {!!moment.note && (
-          <View pointerEvents="none" style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: space.lg, alignItems: 'center' }}>
-            <View style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: radius.md, backgroundColor: '#000000A6' }}>
-              <Text variant="subtitle" color="#FFFFFF" center>{moment.note}</Text>
+      <View onLayout={(e) => setBox(e.nativeEvent.layout)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <View>
+          {box.width > 0 && <WholePhoto uri={moment.image} width={box.width} height={box.height} style={{ borderRadius: radius.xl, borderCurve: 'continuous' }} />}
+          {!!moment.note && (
+            <View pointerEvents="none" style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: space.lg, alignItems: 'center' }}>
+              <View style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: radius.md, backgroundColor: '#000000A6' }}>
+                <Text variant="subtitle" color="#FFFFFF" center>{moment.note}</Text>
+              </View>
             </View>
-          </View>
-        )}
+          )}
+        </View>
       </View>
       <Panel padded={false} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md }}>
         <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: tint(category.color) }}>

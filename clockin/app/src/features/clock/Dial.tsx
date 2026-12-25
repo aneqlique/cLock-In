@@ -266,41 +266,36 @@ function TaskArc({ task, current, tint, icon, nowAngle, ink, mid, trackR, trackW
   const a1 = Math.max(a0 + 0.004, a0 + sweep - gap * 2);
   const path = arcPath(mid, trackR - trackW / 2, trackR + trackW / 2, a0, a1);
 
-  // The title when most of it fits, otherwise the category's icon
+  // The category's icon, in the middle unless the hand is there: then it moves to the roomier side
   const length = (a1 - a0) * trackR;
-  const titleSize = Math.min(11.5, trackW * 0.42);
-  const letterWidth = titleSize * 0.58;
-  const letters = Array.from(task.title);
-  const fits = Math.floor((length * 0.85) / letterWidth);
-  const title = letters.length <= fits ? task.title : fits >= 9 ? `${letters.slice(0, fits - 1).join('').trimEnd()}…` : null;
-  const glyph = length >= 20 ? String.fromCodePoint(MaterialIcons.glyphMap[icon] as number) : '';
-  const fontSize = title ? titleSize : Math.min(16, trackW * 0.55);
-  const middle = (a0 + a1) / 2;
-  // Leave it out where the hand would cover it
-  const halfWidth = title ? (Array.from(title).length * letterWidth) / 2 : fontSize / 2;
-  const fromHand = Math.abs(Math.atan2(Math.sin(nowAngle - middle), Math.cos(nowAngle - middle))) * trackR;
-  const label = fromHand < halfWidth + 8 ? '' : (title ?? glyph);
-  const x = mid + Math.cos(middle) * trackR;
-  const y = mid + Math.sin(middle) * trackR;
+  const iconSize = Math.min(16, trackW * 0.55);
+  const clear = (iconSize / 2 + 10) / trackR;
+  let spot = (a0 + a1) / 2;
+  const hand = spot + Math.atan2(Math.sin(nowAngle - spot), Math.cos(nowAngle - spot));
+  if (Math.abs(hand - spot) < clear) spot = hand > spot ? hand - clear : hand + clear;
+  const edge = (iconSize / 2 + 3) / trackR;
+  const fits = length >= 20 && (spot === (a0 + a1) / 2 || (spot - edge >= a0 && spot + edge <= a1));
+  const x = mid + Math.cos(spot) * trackR;
+  const y = mid + Math.sin(spot) * trackR;
   // Read left to right: along the ring on the top half, flipped below
-  const turn = ((Math.sin(middle) > 0 ? middle - Math.PI / 2 : middle + Math.PI / 2) * 180) / Math.PI;
+  const turn = ((Math.sin(spot) > 0 ? spot - Math.PI / 2 : spot + Math.PI / 2) * 180) / Math.PI;
 
   return (
     <G>
       {current && <Path d={path} fill="none" stroke={tint.fill} strokeOpacity={0.4} strokeWidth={9} strokeLinejoin="round" />}
       <Path d={path} fill={tint.fill} fillOpacity={task.done ? 0.38 : 1} stroke={current ? ink : 'none'} strokeWidth={current ? 2 : 0} />
-      {!!label && (
+      {fits && (
         <SvgText
           x={x}
-          y={y + fontSize * (title ? 0.35 : 0.5)}
+          y={y + iconSize * 0.5}
           transform={`rotate(${turn} ${x} ${y})`}
           fill={task.done ? ink : tint.on}
           fillOpacity={task.done ? 0.6 : 1}
-          fontFamily={title ? fonts.extrabold : 'material'}
-          fontSize={fontSize}
+          fontFamily="material"
+          fontSize={iconSize}
           textAnchor="middle"
         >
-          {label}
+          {String.fromCodePoint(MaterialIcons.glyphMap[icon] as number)}
         </SvgText>
       )}
     </G>

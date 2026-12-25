@@ -212,7 +212,9 @@ function EntryDetails({ task, onEdit }: { task: Task; onEdit: () => void }) {
   return (
     <>
       {images.length ? (
-        <PhotoCarousel images={images} width={width - space.lg * 2} height={360} onPress={setViewing} />
+        <View style={{ marginHorizontal: -space.lg, marginBottom: space.xs }}>
+          <PhotoCarousel images={images} width={width} inset={space.lg} onPress={setViewing} />
+        </View>
       ) : (
         <Tap haptic accessibilityLabel="Add photos" onPress={onEdit}>
           <Panel tone="sand" grain style={{ alignItems: 'center', gap: space.sm }}>

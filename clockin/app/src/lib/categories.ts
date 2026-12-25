@@ -37,6 +37,23 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { key: 'house', name: 'House', color: 0, icon: 'home' },
 ];
 
+/** Categories to pick from, one per icon. Each has its own outfit, found by `key`. */
+export const READY_MADE: Category[] = [
+  ...DEFAULT_CATEGORIES,
+  { key: 'gym', name: 'Gym', color: 1, icon: 'fitness' },
+  { key: 'reading', name: 'Reading', color: 0, icon: 'book' },
+  { key: 'coding', name: 'Coding', color: 1, icon: 'code' },
+  { key: 'art', name: 'Art', color: 2, icon: 'brush' },
+  { key: 'music', name: 'Music', color: 0, icon: 'music' },
+  { key: 'food', name: 'Food', color: 2, icon: 'food' },
+  { key: 'errands', name: 'Errands', color: 0, icon: 'cart' },
+  { key: 'friends', name: 'Friends', color: 2, icon: 'people' },
+  { key: 'family', name: 'Family', color: 0, icon: 'heart' },
+  { key: 'travel', name: 'Travel', color: 1, icon: 'travel' },
+  { key: 'gaming', name: 'Gaming', color: 2, icon: 'game' },
+  { key: 'sleep', name: 'Sleep', color: 1, icon: 'sleep' },
+];
+
 /** Stand-in for a key that isn't in the user's list: a tidy name and a stable tint. */
 export function fallbackCategory(key: string): Category {
   const first = key.trim().split('-')[0];

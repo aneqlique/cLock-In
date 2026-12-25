@@ -13,9 +13,10 @@ import { useFollowRequests, usePerson, type Connection } from '@/features/social
 import { NewPostButton } from '@/features/social/NewPostButton';
 import { PostList } from '@/features/social/PostList';
 import { ProfileCard } from '@/features/social/ProfileCard';
+import { lookOf, statusAt } from '@/lib/character';
 import { entryDate } from '@/lib/tasks';
 import type { Task } from '@/lib/types';
-import { usePosts, useTasks } from '@/state/data';
+import { useCategories, useClockTasks, useNow, usePosts, useTasks } from '@/state/data';
 import { useSession, useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -27,6 +28,10 @@ export default function ProfileScreen() {
   const { refreshUser } = useSession();
   const posts = usePosts(user._id);
   const tasks = useTasks();
+  const { clockTasks } = useClockTasks();
+  const { byKey } = useCategories();
+  const now = useNow();
+  const look = lookOf(statusAt(clockTasks, now, byKey, user.character));
   const requests = useFollowRequests();
   const me = usePerson(user._id);
   const counts = me.data?.counts;
@@ -66,6 +71,7 @@ export default function ProfileScreen() {
             <ProfileCard
               corner={<CircleButton size={40} icon="edit" label="Edit profile" onPress={() => setEditing(true)} />}
               person={{ ...user, isPrivate: !!user.isPrivate }}
+              look={look}
               stats={[
                 [
                   // A finished task is a journal entry.
