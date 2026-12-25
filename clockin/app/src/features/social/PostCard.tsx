@@ -31,10 +31,11 @@ type Props = {
   onPhoto: (images: string[], index: number) => void;
   /** Opens the menu on your own posts and the ones you're tagged in */
   onMore: (post: Post) => void;
+  onShare: (post: Post) => void;
 };
 
 /** One shared journal entry, or several in one post, on the Feed and on profiles. */
-export const PostCard = memo(function PostCard({ post, onLike, onComments, onPhoto, onMore }: Props) {
+export const PostCard = memo(function PostCard({ post, onLike, onComments, onPhoto, onMore, onShare }: Props) {
   const { c } = useTheme();
   const { _id: me } = useUser();
   const { byKey } = useCategories();
@@ -164,6 +165,8 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
           label={`Comments, ${post.comments?.length ?? 0}`}
           onPress={() => onComments(post)}
         />
+        <View style={{ flex: 1 }} />
+        <Action icon="ios-share" label="Share" onPress={() => onShare(post)} />
       </View>
     </View>
   );
@@ -214,7 +217,7 @@ function TaskList({ tasks, mine, photo }: { tasks: PostTask[]; mine: boolean; ph
 }
 
 function Action({ icon, count, label, color, selected, onPress }: {
-  icon: IconName; count: number; label: string; color?: string; selected?: boolean; onPress: () => void;
+  icon: IconName; count?: number; label: string; color?: string; selected?: boolean; onPress: () => void;
 }) {
   const { c } = useTheme();
   return (
@@ -227,7 +230,7 @@ function Action({ icon, count, label, color, selected, onPress }: {
       style={{ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, paddingHorizontal: space.sm }}
     >
       <Icon name={icon} size={23} color={color ?? c.textMuted} />
-      <Text variant="label" color={color ?? c.textMuted}>{shortCount(count)}</Text>
+      {count !== undefined && <Text variant="label" color={color ?? c.textMuted}>{shortCount(count)}</Text>}
     </Tap>
   );
 }

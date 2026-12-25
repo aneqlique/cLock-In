@@ -10,6 +10,8 @@ import { Panel } from '@/components/Panel';
 import { ImageViewer } from '@/components/photos/ImageViewer';
 import { PhotoCarousel } from '@/components/photos/PhotoCarousel';
 import { Sheet } from '@/components/Sheet';
+import { cardFromTask, type CardInfo } from '@/features/share/cards';
+import { CardSheet, PictureButton } from '@/features/share/CardSheet';
 import { AudiencePicker, AudienceSheet, sharingOf, sharingUpdate, useAudiences, useInGroupPost, type Sharing } from '@/features/social/audience';
 import { changedExtras, ExtrasPanel, extrasOf } from '@/features/social/extras';
 import { SongPill } from '@/features/social/SongPill';
@@ -69,6 +71,9 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
   const task = data?.find((t) => t._id === initial._id) ?? initial;
 
   const audiences = useAudiences();
+  const { byKey } = useCategories();
+  const use24h = useUse24h();
+  const [card, setCard] = useState<CardInfo | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [editing, setEditing] = useState(startEditing);
   const [draft, setDraft] = useState(() => toDraft(task));
@@ -179,14 +184,18 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
       }
       footer={
         editing ? undefined : (
-          <Button
-            label={task.setPublic ? `Shared with ${audiences[sharingOf(task)].label.toLowerCase()}` : 'Share'}
-            icon={task.setPublic ? audiences[sharingOf(task)].icon : 'send'}
-            variant={task.setPublic ? 'secondary' : 'primary'}
-            loading={busy === 'share'}
-            disabled={busy === 'delete'}
-            onPress={() => setChoosing(true)}
-          />
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <PictureButton size={56} label="Make a picture" onPress={() => setCard(cardFromTask(task, byKey, use24h))} />
+            <Button
+              style={{ flex: 1 }}
+              label={task.setPublic ? `Shared with ${audiences[sharingOf(task)].label.toLowerCase()}` : 'Share'}
+              icon={task.setPublic ? audiences[sharingOf(task)].icon : 'send'}
+              variant={task.setPublic ? 'secondary' : 'primary'}
+              loading={busy === 'share'}
+              disabled={busy === 'delete'}
+              onPress={() => setChoosing(true)}
+            />
+          </View>
         )
       }
     >
@@ -195,6 +204,7 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
       ) : (
         <EntryDetails task={task} onEdit={startEdit} />
       )}
+      <CardSheet card={card} onClose={() => setCard(null)} />
       <AudienceSheet visible={choosing} value={sharingOf(task)} onPick={share} onClose={() => setChoosing(false)} />
     </Sheet>
   );
