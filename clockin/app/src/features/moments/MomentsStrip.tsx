@@ -15,7 +15,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 import { useCurrentTask, useMoments } from './moments';
 import { MomentsViewer } from './MomentsViewer';
-import { ShareMomentSheet } from './ShareMomentSheet';
+import { useShareMoment } from './ShareMomentSheet';
 
 const SIZE = 66;
 
@@ -26,10 +26,10 @@ export function MomentsStrip() {
   const { _id: me } = useUser();
   const { data } = useMoments();
   const current = useCurrentTask();
-  const [sharing, setSharing] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const share = () => (current ? setSharing(true) : toast('Moments go with the task you are doing. Start one on the Clock first.'));
+  const moment = useShareMoment(current?.raw ?? null);
+  const share = () => (current ? moment.start() : toast('Moments go with the task you are doing. Start one on the Clock first.'));
   if (!data) return null;
   return (
     <Panel padded={false} style={{ paddingVertical: space.md }}>
@@ -69,7 +69,7 @@ export function MomentsStrip() {
             );
           })}
       </ScrollView>
-      {current && <ShareMomentSheet task={current.raw} visible={sharing} onClose={() => setSharing(false)} />}
+      {moment.sheet}
       {openId && <MomentsViewer people={data} personId={openId} onClose={() => setOpenId(null)} />}
     </Panel>
   );
