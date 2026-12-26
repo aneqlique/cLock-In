@@ -29,7 +29,7 @@ export type Task = {
 };
 
 export type TaskInput = Pick<Task, 'taskTitle' | 'category' | 'timeRange'> & { description?: string; alarm?: Alarm };
-export type TaskUpdate = Partial<TaskInput & Pick<Task, 'status' | 'images' | 'setPublic' | 'audience' | 'song' | 'place' | 'people' | 'completedAt'>>;
+export type TaskUpdate = Partial<TaskInput & Pick<Task, 'status' | 'images' | 'setPublic' | 'audience' | 'song' | 'place' | 'people' | 'completedAt' | 'date'>>;
 
 /** Days are 1 = Monday … 7 = Sunday; endDate is "YYYY-MM-DD" or null. */
 export type RepeatRule = { days: number[]; endDate: string | null };

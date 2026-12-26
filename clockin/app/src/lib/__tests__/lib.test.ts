@@ -9,7 +9,7 @@ import { dateKey, formatDuration, formatRange, parseDateKey } from '../dates';
 import { withNames } from '../people';
 import { planReminders, taskAlerts } from '../reminders';
 import { hasEnded, occursOn, repeatLabel, seriesOverlaps } from '../series';
-import { coversMinute, findOverlap, isOnClock, overdueTasks, toClockTask } from '../tasks';
+import { coversMinute, findOverlap, isOnClock, missedTasks, overdueTasks, toClockTask } from '../tasks';
 import type { MomentPerson, Series, Task } from '../types';
 
 // 2026-01-05 is a Monday.
@@ -109,6 +109,20 @@ test('overdue tasks are unfinished ones from today or yesterday', () => {
   expect(at(23, 6)).toBe(1);
   expect(at(8, 7)).toBe(0); // too long ago
   expect(overdueTasks([task({ status: 'completed' })], new Date(2026, 0, 5, 12))).toHaveLength(0);
+});
+
+test('missed tasks are unfinished ones from the two weeks before today, newest first', () => {
+  const list = [
+    task({ _id: 'old', date: '2026-01-05' }),
+    task({ _id: 'yesterday', date: '2026-01-19' }),
+    task({ _id: 'late', date: '2026-01-19', timeRange: '23:00-01:00' }),
+    task({ _id: 'done', date: '2026-01-18', status: 'completed' }),
+    task({ _id: 'today', date: '2026-01-20' }),
+  ];
+  const ids = (day: number, h: number) => missedTasks(list, new Date(2026, 0, day, h)).map((t) => t.id);
+  expect(ids(19, 12)).toEqual(['old']);
+  expect(ids(20, 0)).toEqual(['yesterday']); // the late one is still going
+  expect(ids(20, 12)).toEqual(['late', 'yesterday']);
 });
 
 test('place names leave out street addresses', () => {

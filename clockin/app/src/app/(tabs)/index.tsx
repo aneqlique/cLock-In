@@ -6,6 +6,7 @@ import { api, errorMessage } from '@/api';
 import { CircleButton, Icon } from '@/components/buttons';
 import { Creature } from '@/components/Creature';
 import { EmptyState, Skeleton, confirm, toast } from '@/components/feedback';
+import { Row } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { HeaderPanel, Screen } from '@/components/Screen';
 import { Tap } from '@/components/Tap';
@@ -24,7 +25,7 @@ import { JournalEntrySheet } from '@/features/journal/JournalEntrySheet';
 import { cardFromDay, type CardInfo } from '@/features/share/cards';
 import { CardSheet, PictureButton } from '@/features/share/CardSheet';
 import { formatClock, formatDay, greeting, isSameDay } from '@/lib/dates';
-import { isActiveAt, isOnClock, sortForClock, type ClockTask } from '@/lib/tasks';
+import { isActiveAt, isOnClock, missedTasks, sortForClock, type ClockTask } from '@/lib/tasks';
 import type { Task } from '@/lib/types';
 import { setShowCharacter, useClockStyle, useShowCharacter } from '@/state/clockStyle';
 import { useCategories, useClockTasks, useNow, usePatchTask, useRefreshTasks, useSeries } from '@/state/data';
@@ -57,6 +58,7 @@ export default function ClockScreen() {
   // Earlier days' tasks leave the clock at midnight.
   const onClock = useMemo(() => clockTasks.filter((t) => isOnClock(t, now)), [clockTasks, now]);
   const visible = useMemo(() => sortForClock(onClock.filter((t) => !hidden.has(t.id))), [onClock, hidden]);
+  const missed = useMemo(() => missedTasks(clockTasks, now), [clockTasks, now]);
   const hiddenToday = onClock.filter((t) => hidden.has(t.id));
   const current = visible.find((t) => isActiveAt(t, now)) ?? null;
   const next =
@@ -229,6 +231,17 @@ export default function ClockScreen() {
               onHide={() => hideTask(t)}
             />
           ))
+        )}
+
+        {missed.length > 0 && (
+          <Panel style={{ marginTop: space.md, paddingVertical: space.md, paddingHorizontal: space.lg }}>
+            <Row
+              icon="history"
+              title="From earlier days"
+              hint={missed.length === 1 ? '1 unfinished task' : `${missed.length} unfinished tasks`}
+              onPress={() => router.push('/missed')}
+            />
+          </Panel>
         )}
       </Screen>
 

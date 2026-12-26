@@ -24,6 +24,7 @@ export const api = {
   /** Also creates that day's repeating tasks. Returns all of the user's tasks. */
   tasks: (date: string) => request<{ tasks: Task[] }>('GET', `/tasks?date=${date}`).then((r) => r.tasks),
   createTask: (input: TaskInput & { date: string }) => request<Task>('POST', '/tasks', input),
+  /** A new `date` moves the task there; a repeating one stops being part of its repeat. */
   updateTask: (id: string, updates: TaskUpdate) => request<Task>('PUT', `/tasks/${id}`, withIds(updates)),
   /** For a repeating task this deletes only that day. */
   deleteTask: (id: string) => request<void>('DELETE', `/tasks/${id}`),
