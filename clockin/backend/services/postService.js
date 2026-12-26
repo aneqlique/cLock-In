@@ -61,11 +61,17 @@ const publishTask = async (task, user) => {
 
 const unpublishTask = (taskId) => Post.deleteMany({ taskId });
 
+// Photos in the author's order. Ones that aren't in it, like photos added later, go last.
+const arrange = (images, order = []) => {
+  const place = (url) => (order.includes(url) ? order.indexOf(url) : order.length);
+  return [...images].sort((a, b) => place(a) - place(b));
+};
+
 // Puts these tasks in a post of several. The post itself shows the first task and everyone's photos.
 const fillGroupPost = (post, items) => {
   // The post's own description is its caption
   const { taskId, description, ...first } = items[0];
-  post.set({ ...first, tasks: items, images: items.flatMap((t) => t.images) });
+  post.set({ ...first, tasks: items, images: arrange(items.flatMap((t) => t.images), post.photoOrder) });
 };
 
 const saveGroupPost = async (post, tasks, user) => {
@@ -104,4 +110,4 @@ const forgetTask = async (taskId) => {
   await changeInGroups(taskId, []);
 };
 
-module.exports = { readExtras, setExtras, withNotes, publishTask, unpublishTask, saveGroupPost, refreshInGroups, forgetTask };
+module.exports = { readExtras, setExtras, withNotes, publishTask, unpublishTask, saveGroupPost, refreshInGroups, forgetTask, arrange };

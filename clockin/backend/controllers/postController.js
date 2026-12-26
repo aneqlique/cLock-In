@@ -2,7 +2,7 @@ const Post = require('../models/Post');
 const Task = require('../models/Task');
 const User = require('../models/User');
 const { notifyOnce, notifyComment } = require('../services/notificationService');
-const { readExtras, setExtras, withNotes, publishTask, unpublishTask, saveGroupPost } = require('../services/postService');
+const { readExtras, setExtras, withNotes, publishTask, unpublishTask, saveGroupPost, arrange } = require('../services/postService');
 const { blockedIds, followingIds, friendIds } = require('../services/relationService');
 const {
   audienceFilter, canSeePostsOf, hiddenAuthorIds, requireVisiblePost, withoutBlocked,
@@ -14,6 +14,7 @@ const { HttpError, pick } = require('../utils/http');
 const MAX_COMMENT_LENGTH = 1000;
 const MAX_TASKS = 10;
 const MAX_CAPTION_LENGTH = 1000;
+const MAX_PHOTOS = MAX_TASKS * 10;
 
 const FEED_SCOPES = { following: followingIds, friends: friendIds };
 
@@ -86,6 +87,11 @@ const checkCaption = (caption) => {
   return caption.trim();
 };
 
+const checkPhotoOrder = (order) => {
+  if (!Array.isArray(order) || order.length > MAX_PHOTOS || !order.every((url) => typeof url === 'string')) throw new HttpError(400, 'Invalid photo order');
+  return order;
+};
+
 // The user's own finished tasks, in the order they were picked. They must share a Journal day.
 const pickedTasks = async ({ taskIds, timeZone }, userId) => {
   if (!Array.isArray(taskIds) || !taskIds.every((id) => typeof id === 'string')) throw new HttpError(400, 'Pick at least one task');
@@ -102,12 +108,12 @@ const pickedTasks = async ({ taskIds, timeZone }, userId) => {
 
 // One post with several finished tasks
 const createGroupPost = async (req, res) => {
-  const { caption = '', audience } = req.body || {};
+  const { caption = '', audience, photoOrder = [] } = req.body || {};
   const tasks = await pickedTasks(req.body || {}, req.user.id);
   const user = await User.findById(req.user.id);
   if (!user) throw new HttpError(404, 'User not found');
   const people = await readTags(req.body, req.user.id);
-  const post = new Post({ userId: user._id, description: checkCaption(caption), audience, people });
+  const post = new Post({ userId: user._id, description: checkCaption(caption), audience, people, photoOrder: checkPhotoOrder(photoOrder) });
   setExtras(post, readExtras(req.body));
   await saveGroupPost(post, tasks, user);
   await notifyTagged(post);
@@ -120,10 +126,10 @@ const ownPost = async (req) => {
   return post;
 };
 
-// Changes who sees a post, its song, place and people and, for posts of several tasks, the caption and tasks.
+// Changes who sees a post, its song, place and people and, for posts of several tasks, the caption, tasks and order of the photos.
 const updatePost = async (req, res) => {
   const post = await ownPost(req);
-  const updates = pick(req.body, ['audience', 'caption', 'taskIds']);
+  const updates = pick(req.body, ['audience', 'caption', 'taskIds', 'photoOrder']);
   if ('audience' in updates) post.audience = updates.audience;
   const extras = readExtras(req.body);
   const taggedBefore = [...(post.people ?? [])];
@@ -132,7 +138,7 @@ const updatePost = async (req, res) => {
   setExtras(post, extras);
 
   if (!post.tasks.length) {
-    if ('caption' in updates || 'taskIds' in updates) throw new HttpError(400, 'Edit this entry in your Journal instead');
+    if ('caption' in updates || 'taskIds' in updates || 'photoOrder' in updates) throw new HttpError(400, 'Edit this entry in your Journal instead');
     await post.save();
     await Task.updateOne({ _id: post.taskId, user: req.user.id }, { $set: { audience: post.audience, ...extras } });
     await notifyTagged(post, taggedBefore);
@@ -140,6 +146,10 @@ const updatePost = async (req, res) => {
   }
 
   if ('caption' in updates) post.description = checkCaption(updates.caption);
+  if ('photoOrder' in updates) {
+    post.photoOrder = checkPhotoOrder(updates.photoOrder);
+    post.images = arrange(post.tasks.flatMap((t) => t.images), post.photoOrder);
+  }
   if ('taskIds' in updates) {
     await saveGroupPost(post, await pickedTasks(req.body, req.user.id), await User.findById(req.user.id));
   } else {

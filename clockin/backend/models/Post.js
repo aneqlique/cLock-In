@@ -47,6 +47,8 @@ const postSchema = new mongoose.Schema({
   timeRange: { type: String, required: true },
   description: { type: String },
   images: [String],
+  // The author's own order for the photos of a post of several tasks
+  photoOrder: [String],
   song: songSchema,
   place: placeField,
   people: peopleField,

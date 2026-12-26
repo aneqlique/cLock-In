@@ -350,6 +350,14 @@ test('one post can hold several finished tasks and follows their changes', async
   assert.deepEqual(shown.tasks.map((t) => [t.taskTitle, t.categoryLabel]), [['Cook', 'House'], ['Run', 'Self']]);
   assert.deepEqual(shown.images, ['b.jpg', 'c.jpg', 'a.jpg']);
 
+  // Photos can change places across tasks, and keep them when a task is edited
+  for (const photoOrder of ['a.jpg', [1], Array(101).fill('a.jpg')]) await ana.api('put', `/posts/${post._id}`, { photoOrder }).expect(400);
+  await ana.api('put', `/posts/${post._id}`, { photoOrder: ['c.jpg', 'a.jpg', 'gone.jpg'] }).expect(200);
+  assert.deepEqual((await seen()).images, ['c.jpg', 'a.jpg', 'b.jpg']);
+  await ana.api('put', `/tasks/${cook._id}`, { images: ['b.jpg', 'c.jpg', 'd.jpg'] }).expect(200);
+  assert.deepEqual((await seen()).images, ['c.jpg', 'a.jpg', 'b.jpg', 'd.jpg']);
+  await ana.api('put', `/posts/${post._id}`, { photoOrder: [] }).expect(200);
+
   // Editing or unsharing a task leaves the post up; a removed photo leaves it too
   await ana.api('put', `/tasks/${cook._id}`, { taskTitle: 'Baked', images: ['c.jpg'], setPublic: false }).expect(200);
   shown = await seen();
