@@ -9,6 +9,7 @@ import { FollowButton } from '@/features/social/FollowButton';
 import { usePerson, useRelationActions, type Connection } from '@/features/social/people';
 import { PostList } from '@/features/social/PostList';
 import { ProfileCard } from '@/features/social/ProfileCard';
+import { ReportSheet } from '@/features/social/ReportSheet';
 import { lookOf } from '@/lib/character';
 import type { PersonDetails } from '@/lib/types';
 import { usePosts } from '@/state/data';
@@ -35,6 +36,7 @@ export default function UserScreen() {
 function Profile({ person, reload }: { person: PersonDetails; reload: () => Promise<unknown> }) {
   const router = useRouter();
   const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const posts = usePosts(person._id);
   const actions = useRelationActions(person);
   const { relation, counts, canSeePosts } = person;
@@ -98,12 +100,14 @@ function Profile({ person, reload }: { person: PersonDetails; reload: () => Prom
         {followsYou === 'accepted' && (
           <SheetOption icon="person-remove" label="Remove follower" hint="They'll stop following you" onPress={fromMenu(actions.removeFollower)} />
         )}
+        <SheetOption icon="outlined-flag" label="Report" hint="Tell us what's wrong with this account" onPress={fromMenu(() => setReporting(true))} />
         {blocked ? (
           <SheetOption icon="block" label="Unblock" onPress={fromMenu(actions.unblock)} />
         ) : (
           <SheetOption icon="block" label="Block" hint="You won't see each other anywhere" danger onPress={fromMenu(actions.block)} />
         )}
       </Sheet>
+      <ReportSheet target={reporting ? { kind: 'person', id: person._id } : null} onClose={() => setReporting(false)} />
     </>
   );
 }

@@ -10,9 +10,10 @@ import { useAudiences } from './audience';
 import { ComposeSheet } from './ComposeSheet';
 import { ExtrasSheet } from './extras';
 import { PhotoOrderSheet } from './PhotoOrderSheet';
+import { ReportSheet } from './ReportSheet';
 import { authorIdOf, usePatchPost } from './posts';
 
-/** What you can do with your own post, or one you're tagged in. Null `post` means closed. */
+/** What you can do with your own post, or report someone else's. Null `post` means closed. */
 export function PostMenu({ post, onClose }: { post: Post | null; onClose: () => void }) {
   const queries = useQueryClient();
   const patch = usePatchPost();
@@ -21,6 +22,7 @@ export function PostMenu({ post, onClose }: { post: Post | null; onClose: () => 
   const audiences = useAudiences();
   const [editing, setEditing] = useState<Post | null>(null);
   const [extrasFor, setExtrasFor] = useState<Post | null>(null);
+  const [reporting, setReporting] = useState<Post | null>(null);
   const [arranging, setArranging] = useState<Post | null>(null);
   // Keeps the content while the sheet slides away
   const [last, setLast] = useState(post);
@@ -78,7 +80,12 @@ export function PostMenu({ post, onClose }: { post: Post | null; onClose: () => 
   return (
     <>
       <Sheet visible={!!post} onClose={onClose} title={mine ? 'Your post' : 'Post'} size="fit">
-        {last && !mine && <SheetOption icon="person-remove" label="Remove my tag" hint="Your name won't show on this post" onPress={then(() => removeTag(last))} />}
+        {last && !mine && (
+          <>
+            {last.people?.some((p) => p._id === me) && <SheetOption icon="person-remove" label="Remove my tag" hint="Your name won't show on this post" onPress={then(() => removeTag(last))} />}
+            <SheetOption icon="outlined-flag" label="Report" hint="Tell us what's wrong with it" danger onPress={then(() => setReporting(last))} />
+          </>
+        )}
         {last && mine && (
           <>
             {(['everyone', 'friends'] as const).map((v) => (
@@ -106,6 +113,7 @@ export function PostMenu({ post, onClose }: { post: Post | null; onClose: () => 
       </Sheet>
       <ComposeSheet key={editing?._id} visible={!!editing} post={editing ?? undefined} onClose={() => setEditing(null)} />
       <PhotoOrderSheet post={arranging} onClose={() => setArranging(null)} />
+      <ReportSheet target={reporting && { kind: 'post', id: reporting._id }} onClose={() => setReporting(null)} />
       <ExtrasSheet post={extrasFor} onClose={() => setExtrasFor(null)} />
     </>
   );

@@ -29,7 +29,7 @@ type Props = {
   onLike: (post: Post) => void;
   onComments: (post: Post) => void;
   onPhoto: (images: string[], index: number) => void;
-  /** Opens the menu on your own posts and the ones you're tagged in */
+  /** Opens the post's menu */
   onMore: (post: Post) => void;
   onShare: (post: Post) => void;
 };
@@ -103,7 +103,7 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
             <CategoryChip category={category} />
           </View>
         )}
-        {(authorId === me || people.some((p) => p._id === me)) && <CircleButton size={40} color={c.panel} icon="more-horiz" label="Post options" onPress={() => onMore(post)} />}
+        <CircleButton size={40} color={c.panel} icon="more-horiz" label="Post options" onPress={() => onMore(post)} />
       </View>
 
       {people.length > 0 && (

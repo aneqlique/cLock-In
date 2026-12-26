@@ -10,6 +10,7 @@ import { confirm, EmptyState, toast, ToastHost } from '@/components/feedback';
 import { Panel } from '@/components/Panel';
 import { WholePhoto } from '@/components/photos/Photo';
 import { Text } from '@/components/Text';
+import { ReportSheet } from '@/features/social/ReportSheet';
 import { categoryIcon, postCategory } from '@/lib/categories';
 import { timeAgo } from '@/lib/dates';
 import type { Moment, MomentPerson } from '@/lib/types';
@@ -61,6 +62,7 @@ function Pages({ people, personId, momentId, onClose }: Props) {
     return Math.max(0, exact >= 0 ? exact : pages.findIndex((p) => p.person.user._id === personId));
   });
   const [index, setIndex] = useState(start);
+  const [reporting, setReporting] = useState<Moment | null>(null);
   const page = pages[Math.min(index, pages.length - 1)];
   if (!page) return null;
 
@@ -124,7 +126,7 @@ function Pages({ people, personId, momentId, onClose }: Props) {
         renderItem={({ item }) => (
           <View style={{ width, padding: space.xs, paddingBottom: Math.max(insets.bottom, space.md) }}>
             {item.moment ? (
-              <MomentPage moment={item.moment} onRemove={item.person.user._id === me ? remove : undefined} />
+              <MomentPage moment={item.moment} mine={item.person.user._id === me} onRemove={remove} onReport={setReporting} />
             ) : (
               <EmptyState icon="photo-camera" title="No moments this week" />
             )}
@@ -132,12 +134,13 @@ function Pages({ people, personId, momentId, onClose }: Props) {
         )}
         style={{ flex: 1 }}
       />
+      <ReportSheet target={reporting && { kind: 'moment', id: reporting._id }} onClose={() => setReporting(null)} />
       <ToastHost />
     </View>
   );
 }
 
-function MomentPage({ moment, onRemove }: { moment: Moment; onRemove?: (moment: Moment) => void }) {
+function MomentPage({ moment, mine, onRemove, onReport }: { moment: Moment; mine: boolean; onRemove: (moment: Moment) => void; onReport: (moment: Moment) => void }) {
   const { tint, onTint } = useTheme();
   const category = postCategory(moment);
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -163,7 +166,11 @@ function MomentPage({ moment, onRemove }: { moment: Moment; onRemove?: (moment: 
           <Text variant="subtitle" numberOfLines={1}>{moment.taskTitle}</Text>
           <Text variant="small" muted numberOfLines={1}>{category.name}</Text>
         </View>
-        {onRemove && <CircleButton size={44} icon="delete-outline" label="Remove moment" onPress={() => onRemove(moment)} />}
+        {mine ? (
+          <CircleButton size={44} icon="delete-outline" label="Remove moment" onPress={() => onRemove(moment)} />
+        ) : (
+          <CircleButton size={44} icon="outlined-flag" label="Report moment" onPress={() => onReport(moment)} />
+        )}
       </Panel>
     </View>
   );

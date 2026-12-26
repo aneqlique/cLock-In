@@ -4,7 +4,10 @@ import { request } from './client';
 
 export { ApiError, errorMessage } from './client';
 
-export type RegisterInput = Pick<User, 'firstName' | 'lastName' | 'email' | 'username'> & { password: string };
+export type RegisterInput = Pick<User, 'firstName' | 'lastName' | 'email' | 'username'> & { password: string; inviteCode?: string };
+
+export type ReportReason = 'spam' | 'bullying' | 'sexual' | 'violence' | 'self-harm' | 'other';
+export type ReportTarget = { kind: 'post' | 'moment' | 'message' | 'person'; id: string } | { kind: 'comment'; id: string; postId: string };
 export type UserUpdate = Partial<Omit<User, '_id'>>;
 
 /** null takes the song or place off */
@@ -19,6 +22,14 @@ export const api = {
   login: (username: string, password: string) =>
     request<{ token: string }>('POST', '/users/login', { username, password }),
   me: () => request<User>('GET', '/users/me'),
+  signUpInfo: () => request<{ inviteOnly: boolean }>('GET', '/users/sign-up'),
+  /** Emails a code to choose a new password */
+  forgotPassword: (email: string) => request<{ message: string }>('POST', '/users/forgot', { email }),
+  resetPassword: (body: { email: string; code: string; password: string }) => request<{ username: string }>('POST', '/users/reset', body),
+  deleteAccount: (id: string, password: string) => request<{ message: string }>('DELETE', `/users/${id}`, { password }),
+  report: (body: ReportTarget & { reason: ReportReason }) => request<{ message: string }>('POST', '/reports', body),
+  sendFeedback: (text: string, app: string) => request<{ message: string }>('POST', '/reports/feedback', { text, app }),
+  sendCrash: (body: { text: string; stack?: string; app: string }) => request<{ message: string }>('POST', '/reports/crash', body),
   updateUser: (id: string, updates: UserUpdate) => request<User>('PUT', `/users/${id}`, updates),
 
   /** Also creates that day's repeating tasks. Returns all of the user's tasks. */

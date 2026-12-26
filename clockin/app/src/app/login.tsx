@@ -3,7 +3,6 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, TextInput } from 'react-native';
 import { errorMessage } from '@/api';
 import { Button } from '@/components/buttons';
-import { toast } from '@/components/feedback';
 import { ErrorNote, Field } from '@/components/fields';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
@@ -58,7 +57,7 @@ export default function LoginScreen() {
         secureTextEntry autoComplete="current-password" autoCapitalize="none" autoCorrect={false}
         returnKeyType="go" onSubmitEditing={logIn}
       />
-      <Tap hitSlop={8} onPress={() => toast("Password reset isn't available yet.")} style={{ alignSelf: 'flex-end', paddingVertical: 4 }}>
+      <Tap hitSlop={8} onPress={() => router.push('/forgot')} style={{ alignSelf: 'flex-end', paddingVertical: 4 }}>
         <Text variant="label" muted>Forgot password?</Text>
       </Tap>
       <Button label="Log in" loading={loading} onPress={logIn} />

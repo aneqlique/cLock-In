@@ -14,6 +14,7 @@ import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
 import { useChat, useMessageActions } from '@/features/messages/messages';
 import { usePerson } from '@/features/social/people';
+import { ReportSheet } from '@/features/social/ReportSheet';
 import { dateKey, formatClock, formatDay } from '@/lib/dates';
 import { fullName } from '@/lib/people';
 import type { Message } from '@/lib/types';
@@ -42,6 +43,7 @@ export default function ChatScreen() {
     if (focused && newest) markRead().catch(() => {}); // still unread, so the next visit tries again
   }, [focused, newest, markRead]);
 
+  const [reporting, setReporting] = useState<Message | null>(null);
   const askTakeBack = async (message: Message) => {
     const ok = await confirm({ title: 'Unsend this message?', message: `It disappears for ${name} too.`, confirmLabel: 'Unsend', destructive: true });
     if (ok) await takeBack(message._id).catch((e) => toast(`Couldn't unsend it. ${errorMessage(e)}`));
@@ -87,7 +89,7 @@ export default function ChatScreen() {
               message={item}
               mine={item.from === me}
               before={messages[index + 1]}
-              onHold={() => void askTakeBack(item)}
+              onHold={() => (item.from === me ? void askTakeBack(item) : setReporting(item))}
               onPost={(postId) => router.push({ pathname: '/post/[id]', params: { id: postId } })}
             />
           )}
@@ -104,6 +106,7 @@ export default function ChatScreen() {
           chat.data && <Composer send={send} />
         )}
       </View>
+      <ReportSheet target={reporting && { kind: 'message', id: reporting._id }} onClose={() => setReporting(null)} />
     </KeyboardAvoidingView>
   );
 }
@@ -129,9 +132,9 @@ function Bubble({ message, mine, before, onHold, onPost }: {
       <Tap
         scaleTo={0.98}
         accessibilityLabel={`${mine ? 'You' : 'They'} said ${[message.text, post && `post ${post.title}`].filter(Boolean).join(', ') || 'a post'}, ${time}`}
-        accessibilityHint={[post && 'Tap to open the post', mine && 'Hold to unsend'].filter(Boolean).join('. ') || undefined}
+        accessibilityHint={[post && 'Tap to open the post', mine ? 'Hold to unsend' : 'Hold to report'].filter(Boolean).join('. ') || undefined}
         onPress={post ? () => onPost(post._id) : undefined}
-        onLongPress={mine ? onHold : undefined}
+        onLongPress={onHold}
         style={{
           alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%', marginTop: follows ? 3 : space.sm, padding: 6, gap: 4,
           borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: mine ? c.accent : c.panel,

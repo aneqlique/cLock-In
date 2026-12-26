@@ -12,6 +12,8 @@ import { Sheet, SheetOption } from '@/components/Sheet';
 import { Text } from '@/components/Text';
 import { CharacterPicker } from '@/features/character/CharacterPicker';
 import { ClockColorPicker } from '@/features/settings/ClockColorPicker';
+import { DeleteAccountSheet } from '@/features/settings/DeleteAccountSheet';
+import { FeedbackSheet } from '@/features/settings/FeedbackSheet';
 import { ClockStylePicker } from '@/features/settings/ClockStylePicker';
 import { EditProfileSheet } from '@/features/social/EditProfileSheet';
 import type { NotificationSettings } from '@/lib/types';
@@ -32,6 +34,8 @@ export default function SettingsScreen() {
   const { categories } = useCategories();
   const steps = useStepsChoice();
   const [editing, setEditing] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [pickingRingtone, setPickingRingtone] = useState(false);
   const notifications: NotificationSettings = {
     ...{ enabled: true, taskReminders: true, socialInteractions: true, ringtone: 'default' },
@@ -159,14 +163,22 @@ export default function SettingsScreen() {
           <Row icon="block" title="Blocked accounts" onPress={() => router.push('/blocked')} />
         </Section>
 
+        <Section title="Help">
+          <Row icon="chat-bubble-outline" title="Send feedback" hint="Something broken, confusing or missing" onPress={() => setWriting(true)} />
+          <Row icon="policy" title="Privacy and rules" hint="What we keep, and who sees it" onPress={() => router.push('/privacy')} />
+        </Section>
+
         <Panel>
           <Row icon="logout" title="Log out" danger onPress={logOut} />
+          <Row icon="delete-outline" title="Delete my account" danger onPress={() => setDeleting(true)} />
         </Panel>
         <Text variant="small" muted center style={{ paddingVertical: space.lg }}>
           cLock-In · v{Constants.expoConfig?.version ?? ''}
         </Text>
       </Screen>
 
+      <FeedbackSheet visible={writing} onClose={() => setWriting(false)} />
+      <DeleteAccountSheet visible={deleting} onClose={() => setDeleting(false)} />
       <EditProfileSheet visible={editing} onClose={() => setEditing(false)} />
       <Sheet visible={pickingRingtone} onClose={() => setPickingRingtone(false)} title="Select ringtone" size="fit">
         {RINGTONES.map((r) => (
