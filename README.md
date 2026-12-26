@@ -53,7 +53,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 
 ### 🕒 The 24-hour Clock
 - **Visual day planner.** Every task is a colored arc on a 24-hour dial, marked with its category icon.
-- **A clock with a face.** The cLock-In creature lives in the middle of the dial, and the hands on its nose show the real time. It's beige by day, deeper in the evening and dark at night, and turns pale olive when everything is done. Prefer it plain? Switch to the **classic** dial.
+- **A clock with a face.** The cLock-In creature lives in the middle of the dial, and the hands on its nose show the real time. It takes the color of what you're doing now; between tasks it's beige by day, deeper in the evening, dark at night, and pale olive when everything is done. Or give it one color for good in Settings. Prefer it plain? Switch to the **classic** dial.
 - **"Right now" card.** Shows the current task, the time left, a **Mark done** button and a camera button to **add photos while you're at it**, or your free time and what's next.
 - **"Did you finish this?"** When a task's time is over and it isn't marked done, the app asks, and a notification can too. Marking a task done before it starts asks first.
 - **From earlier days.** Tasks you left unfinished in the last two weeks wait below today's list. Mark one done on the day it was planned for, move it to a free time today, or let it go.
@@ -65,6 +65,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
   - Hide finished tasks to clear the dial, and show them again from the list.
 - **Auto-reset at midnight.** Tasks belong to their own day and leave the clock automatically at midnight. Overnight tasks stay until they end.
 - **Repeating tasks.** Repeat every day, on weekdays or on any days you pick, with an optional end date. Each day keeps its own status, photos and journal entry. Edit or delete just one day, or this and future days.
+- **Steps.** If you turn it on, iPhones show today's steps on the Clock, and each day's in the Journal and Your week. The count stays on your phone.
 - **Overlap protection.** New tasks can't double-book a time slot, and repeating tasks can't clash with each other.
 
 ### Tasks
@@ -80,11 +81,12 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 
 ### Journal
 - Every completed task becomes a **journal entry**, grouped by the day you finished it.
-- **Your week.** See how much time went to each category and each day, and how that compares with the week before. It counts the planned time of finished tasks.
+- **Your week.** See how much time went to each category and each day, and how that compares with the week before. Tap a day to see only that one, and again for the whole week. It counts the planned time of finished tasks.
 - **Swipeable week view** with dots on days that have entries, plus a **month view** where each day shows its latest photo or category. Tap a day to see its entries.
 - **Search across all entries** by title, category, notes, time or date.
 - Add up to **10 photos per entry** (stored on Cloudinary), edit details, or delete. Photos are shrunk and stripped of location data before they are uploaded.
-- **Crop** photos before they're uploaded: original, 1:1, 4:5, 3:4, 4:3 or 16:9, with pinch and drag.
+- **Edit** photos before they're uploaded: crop to a shape with pinch and drag, flip, turn, or straighten them by the degree.
+- **Log a late task.** Tap the plus on any past day to add something you finished then.
 - **Change the order** of photos any time, also after saving or posting: hold one and drag it.
 - Give an entry a **song** and a **place**. They come along when you share it.
 - **Share** any entry with everyone or just friends, or keep it to yourself.
@@ -103,7 +105,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Comments**, in a sheet that opens over the feed.
 
 ### Moments
-- **Show friends what you're doing right now.** Send a photo of the current task from the "Right now" card, with a short note. The photo is also kept in the task's journal entry.
+- **Show friends what you're doing right now.** Tap send on the "Right now" card, take the photo and send it, with a short note if you like. The photo is also kept in the task's journal entry.
 - Only **friends** see moments, for 7 days, in a row on top of the Feed. There's no daily limit.
 - Swipe left or right through a friend's moments, then on to the next friend's.
 - **Streaks** count the days in a row on which you and a friend both shared one.
@@ -140,15 +142,15 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - Remove a follower, or **block** someone to hide you from each other everywhere.
 
 ### Notifications
-- A **Notifications tab** in the bottom bar, with **All**, **Tasks** and **People** filters.
+- A **bell** on the Clock and the Feed opens your notifications, with **All**, **Tasks** and **People** filters.
 - **Your tasks** come first: the ones ending soon (if you set a reminder) and the ones whose time is up. Mark them done right there, or tap one to open the Clock.
 - **People:** follow requests, new followers, likes, comments, tags and friends' moments. Tap one to open what it's about.
 - A red dot on the tab shows when something new is waiting.
 
 ### Profile & settings
 - **A short setup for new accounts:** photo and bio, a girl or boy character, categories, clock style and reminders. It can be skipped.
-- Your profile shows your photo, name, bio, and quick stats, with a **Shared** tab and an **Only mine** tab for entries nobody else can see.
-- A separate **Settings** page, opened from the gear icon.
+- Your profile shows your photo, name, bio, and quick stats, and your posts. A **Tagged** tab appears once a friend tags you. Entries are for your eyes only until you share them, and stay in your Journal.
+- A separate **Settings** page, opened from the gear icon on your profile.
 - **Public or private account.** Only followers you approve can see a private account's posts.
 - **Light, Dark or System theme**, applied instantly and synced to your account.
 - **12-hour or 24-hour time**, applied everywhere: dial, cards, journal, feed and time pickers.
@@ -316,10 +318,9 @@ cd clockin/app && npm test && npm run typecheck    # date, repeat and reminder r
 - [x] Messages between friends
 - [x] Tagging friends, and a share button on posts
 - [x] Pictures for Instagram stories, and saving them to the phone
+- [x] Clock colors, a photo editor, steps, and logging late tasks
 
 ### Next
-- [ ] **"Missed" view** for unfinished tasks from previous days
-- [ ] **Insights**: weekly time-by-category summaries
 - [ ] Push notifications for likes and comments
 - [ ] Release signing for app-store builds
 
