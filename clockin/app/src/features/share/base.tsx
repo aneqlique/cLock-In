@@ -25,7 +25,10 @@ export const TEMPLATES = [
   { key: 'card', label: 'Card', icon: 'crop-portrait' },
   { key: 'list', label: 'List', icon: 'format-list-bulleted' },
   { key: 'side', label: 'Side', icon: 'vertical-split' },
-  { key: 'big', label: 'Big', icon: 'schedule' },
+  { key: 'big', label: 'Big', icon: 'format-size' },
+  { key: 'clocks', label: 'Clocks', icon: 'schedule' },
+  { key: 'edge', label: 'Edge', icon: 'brightness-3' },
+  { key: 'ring', label: 'Ring', icon: 'donut-large' },
 ] as const;
 export type Template = (typeof TEMPLATES)[number]['key'];
 

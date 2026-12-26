@@ -1,4 +1,4 @@
-import { cardFromDay, factsOf, headline, type CardInfo } from '@/features/share/cards';
+import { cardFromDay, factsOf, linesOf, headline, type CardInfo } from '@/features/share/cards';
 import { placeNames } from '@/features/social/places';
 import { partStart, toSongs } from '@/features/social/songs';
 import { characterTimeline, clockTimeline, counterAt, digitalTimeline, friendLooks, inOrder, latestMoment, todoTimeline } from '@/widgets/data';
@@ -331,14 +331,17 @@ test('photos keep their chosen order, and new ones go last', () => {
 
 test('pictures say what, how long and when', () => {
   const category = findCategory([], 'self');
-  const items = [30, 45, 60, 15, 90].map((minutes, i) => ({ title: `T${i}`, category, minutes }));
+  const items = [30, 45, 60, 15, 90].map((minutes, i) => ({ title: `T${i}`, category, start: i * 60, minutes, time: `at ${i}` }));
   const card: CardInfo = { kind: 'tasks', items, when: 'Sat', day: 'Sat', place: 'Cebu', photos: [] };
   expect(factsOf(card)).toEqual([
     [['T0', '30m'], ['T1', '45m'], ['T2', '1h'], ['2 more', '1h 45m']],
     [['Total', '4h'], ['Place', 'Cebu']],
     [['Day', 'Sat']],
   ]);
+  const { lines, under } = linesOf(card);
+  expect(lines.map((l) => [l.title, l.detail, l.slices.length])).toEqual([['T0', '30m · at 0', 1], ['T1', '45m · at 1', 1], ['T2', '1h · at 2', 1], ['2 more', '1h 45m', 2]]);
+  expect(under).toBe('Sat · Cebu');
   expect(headline(card).big).toBe('4h');
   const day = cardFromDay([task({ taskTitle: 'Secret' })!], new Date(2026, 0, 5));
-  expect(JSON.stringify([factsOf(day), headline(day)])).not.toContain('Secret');
+  expect(JSON.stringify([factsOf(day), linesOf(day), headline(day)])).not.toContain('Secret');
 });

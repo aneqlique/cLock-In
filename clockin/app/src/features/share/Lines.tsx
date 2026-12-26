@@ -5,7 +5,9 @@ import { Grain } from '@/components/Panel';
 import { ClockFace } from '@/features/clock/Dial';
 import { fonts } from '@/theme/tokens';
 import { KindBadge, Label, STORY, Wordmark, type Backdrop, type Template } from './base';
-import { factsOf, headline, type CardInfo, type Fact } from './cards';
+import { factsOf, headline, slicesOf, type CardInfo, type Fact } from './cards';
+import { DayRing, DIAL, EdgeWords, MiniClocks } from './Clocks';
+import { Ring } from './Ring';
 
 const EDGE = 28;
 // Side: a tall frame for the photo, and a strip beside it for the words
@@ -29,6 +31,8 @@ export function Lines({ card, template, sticker, backdrop, photo, character, onP
   const { fill } = backdrop;
   const ink = sticker ? fill : backdrop.ink;
   const hands = sticker ? (backdrop.dark ? '#FFFFFF' : '#2A2B2E') : fill;
+  // Smaller words are softer on a story. On a sticker every word is solid, to stay clear on any photo.
+  const soft = sticker ? 1 : 0.75;
   const mark = <Wordmark ink={ink} hands={hands} />;
 
   /** What fills the picture when there's no photo */
@@ -58,16 +62,41 @@ export function Lines({ card, template, sticker, backdrop, photo, character, onP
             {photo && character && <View style={{ position: 'absolute', left: -4, bottom: -18 }}>{character(96)}</View>}
           </View>
         )}
-        <Strip groups={factsOf(card)} ink={ink} />
+        <Strip groups={factsOf(card)} ink={ink} soft={soft} />
       </View>
     );
   }
 
-  const words = template === 'list' ? <List rows={factsOf(card).flat()} ink={ink} mark={mark} /> : <Big card={card} ink={ink} mark={mark} />;
+  const someone = (size: number) => character?.(size) ?? (card.kind === 'tasks' && <KindBadge category={card.items[0].category} size={size * 0.75} dark={backdrop.dark} />);
+  if (template === 'edge') {
+    const { x, y, face } = DIAL;
+    return (
+      <View ref={ref} collapsable={false} style={{ ...STORY, overflow: 'hidden', backgroundColor: sticker ? undefined : fill }}>
+        {!sticker && <Grain opacity={0.6} />}
+        <View style={{ position: 'absolute', left: EDGE, top: 44 }}>{mark}</View>
+        {!sticker && (
+          <View style={{ position: 'absolute', left: x - face, top: y - face, width: face * 2, height: face * 2, borderRadius: face, overflow: 'hidden', backgroundColor: backdrop.panel }}>
+            {/* Only the half that shows, so the middle of the photo stays in view */}
+            {image({ position: 'absolute', left: face - x, top: 0, width: face + x, height: face * 2 })}
+          </View>
+        )}
+        {(sticker || !photo) && <View style={{ position: 'absolute', left: 0, width: x + face, top: y - face, height: face * 2, alignItems: 'center', justifyContent: 'center' }}>{sticker ? character?.(130) : someone(170)}</View>}
+        {!sticker && photo && character && <View style={{ position: 'absolute', left: 14, bottom: STORY.height - y - face - 6 }}>{character(96)}</View>}
+        <EdgeWords card={card} ink={ink} soft={soft} />
+      </View>
+    );
+  }
+
+  const words = {
+    list: () => <List rows={factsOf(card).flat()} ink={ink} mark={mark} />,
+    big: () => <Big card={card} ink={ink} soft={soft} mark={mark} />,
+    clocks: () => <MiniClocks card={card} ink={ink} soft={soft} mark={mark} />,
+    ring: () => <DayRing card={card} ink={ink} soft={soft} mark={mark} face={sticker ? undefined : fill} top={photo || sticker ? undefined : someone(116)} />,
+  }[template]();
   if (sticker) {
     return (
       <View ref={ref} collapsable={false} style={{ width: STORY.width, padding: EDGE, gap: 14 }}>
-        {character?.(110)}
+        <View style={{ alignSelf: template === 'ring' ? 'center' : 'flex-start' }}>{character?.(110)}</View>
         {words}
       </View>
     );
@@ -92,9 +121,18 @@ export function Lines({ card, template, sticker, backdrop, photo, character, onP
       ) : (
         <Grain opacity={0.6} />
       )}
-      {!photo && <View style={{ position: 'absolute', top: 70, left: 0, right: 0, alignItems: 'center' }}>{hero(290)}</View>}
+      {!photo && template !== 'ring' && (
+        <View style={{ position: 'absolute', top: 70, left: 0, right: 0, alignItems: 'center' }}>
+          {template === 'clocks' ? (
+            <View style={{ width: 290, height: 290, alignItems: 'center', justifyContent: 'center' }}>
+              <Svg width={290} height={290} style={{ position: 'absolute' }}><Ring x={145} y={145} r={118} width={18} slices={slicesOf(card)} ink={ink} ticks /></Svg>
+              {someone(145)}
+            </View>
+          ) : hero(290)}
+        </View>
+      )}
       <View style={{ position: 'absolute', left: EDGE, right: EDGE, bottom: 52 }}>
-        {photo && character && <View style={{ position: 'absolute', right: -6, bottom: '100%', marginBottom: template === 'list' ? -34 : -8 }}>{character(100)}</View>}
+        {photo && character && <View style={{ position: 'absolute', right: -6, bottom: '100%', marginBottom: { list: -34, clocks: -34, big: -8, ring: -70 }[template] }}>{character(100)}</View>}
         {words}
       </View>
     </View>
@@ -119,7 +157,7 @@ function List({ rows, ink, mark }: { rows: Fact[]; ink: string; mark: ReactNode 
 }
 
 /** The words along the right edge, read from the bottom up. */
-function Strip({ groups, ink }: { groups: Fact[][]; ink: string }) {
+function Strip({ groups, ink, soft }: { groups: Fact[][]; ink: string; soft: number }) {
   const long = FRAME.height;
   const deep = 84;
   return (
@@ -133,7 +171,7 @@ function Strip({ groups, ink }: { groups: Fact[][]; ink: string }) {
         <View key={i} style={{ flexShrink: i === 2 ? 0 : 1 }}>
           {group.slice(0, 3).map(([label, value], j) => (
             <View key={j} style={{ flexDirection: 'row', gap: 7 }}>
-              <Label variant="bodyStrong" color={ink} numberOfLines={1} style={{ flexShrink: 1, opacity: 0.7 }}>{label}</Label>
+              <Label variant="bodyStrong" color={ink} numberOfLines={1} style={{ flexShrink: 1, opacity: soft }}>{label}</Label>
               <Label variant="bodyStrong" color={ink} numberOfLines={1} style={{ flexShrink: i === 0 ? 0 : 1 }}>{value}</Label>
             </View>
           ))}
@@ -143,13 +181,13 @@ function Strip({ groups, ink }: { groups: Fact[][]; ink: string }) {
   );
 }
 
-function Big({ card, ink, mark }: { card: CardInfo; ink: string; mark: ReactNode }) {
+function Big({ card, ink, soft, mark }: { card: CardInfo; ink: string; soft: number; mark: ReactNode }) {
   const { big, title, small } = headline(card);
   return (
     <View>
       <Label color={ink} numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.extrabold, fontSize: 76, lineHeight: 86, letterSpacing: -3 }}>{big}</Label>
       <Label variant="title" color={ink} numberOfLines={2}>{title}</Label>
-      <Label variant="small" color={ink} numberOfLines={2} style={{ opacity: 0.75, marginTop: 4, marginBottom: 16 }}>{small}</Label>
+      <Label variant="small" color={ink} numberOfLines={2} style={{ opacity: soft, marginTop: 4, marginBottom: 16 }}>{small}</Label>
       {mark}
     </View>
   );

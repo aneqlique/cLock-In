@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import Svg, { Defs, Pattern, Rect } from 'react-native-svg';
 import { errorMessage } from '@/api';
 import { Button, Chip, ChipRow, CircleButton, Icon, Segmented } from '@/components/buttons';
 import { toast } from '@/components/feedback';
@@ -8,6 +9,7 @@ import { Panel } from '@/components/Panel';
 import { Photo } from '@/components/photos/Photo';
 import { Sheet } from '@/components/Sheet';
 import { Tap } from '@/components/Tap';
+import { Text } from '@/components/Text';
 import { useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
@@ -15,6 +17,9 @@ import { BACKDROPS, STORY, TEMPLATES, type Template } from './base';
 import type { CardInfo } from './cards';
 import { canOpenStories, makePicture, openStories, savePicture, shareAnywhere } from './send';
 import { ShareCard } from './ShareCard';
+
+/** Words on their own are pure white instead of beige, to stand out on any photo */
+const WORD_COLORS = BACKDROPS.map((b, i) => (i ? b : { ...b, name: 'White', fill: '#FFFFFF' }));
 
 type Action = 'share' | 'save' | 'story';
 
@@ -31,7 +36,7 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
   const [shape, setShape] = useState<'story' | 'sticker'>('story');
   const [template, setTemplate] = useState<Template>('card');
   const [withCharacter, setWithCharacter] = useState(true);
-  const [backdrop, setBackdrop] = useState(BACKDROPS[0]);
+  const [colorIndex, setColorIndex] = useState(0);
   const [photo, setPhoto] = useState<string | null>(photos[0] ?? null);
   const [loaded, setLoaded] = useState<string | null>(null);
   const [busy, setBusy] = useState<Action | null>(null);
@@ -40,7 +45,11 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
   const sticker = shape === 'sticker';
   // Only words, in the picked color: a photo would be behind them, and the preview needs a color they show up on
   const bare = sticker && template !== 'card';
-  const behind = bare ? (backdrop.dark ? '#F4F1EA' : '#2A2B2E') : backdrop.fill;
+  const colors = bare ? WORD_COLORS : BACKDROPS;
+  const backdrop = colors[colorIndex];
+  const behind = bare && !backdrop.dark ? '#2A2B2E' : sticker ? '#F4F1EA' : backdrop.fill;
+  // What Instagram puts behind a sticker
+  const storyFill = bare ? behind : backdrop.fill;
   const shownPhoto = bare ? null : photo;
   const ready = !shownPhoto || loaded === shownPhoto;
 
@@ -53,7 +62,7 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
     try {
       const uri = await makePicture(picture, sticker);
       if (action === 'share') await shareAnywhere(uri, sticker);
-      else if (action === 'story') await openStories(uri, sticker, { ...backdrop, fill: behind });
+      else if (action === 'story') await openStories(uri, sticker, { ...backdrop, fill: storyFill });
       else if (await savePicture(uri)) toast('Saved to your photos');
       else toast("cLock-In isn't allowed to add photos.", { label: 'Settings', onPress: () => void Linking.openSettings() });
     } catch (e) {
@@ -86,7 +95,8 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
         accessibilityLabel={`Preview of your ${shape}`}
         style={{ height: STORY.height * scale, alignItems: 'center', justifyContent: 'center', marginVertical: space.sm }}
       >
-        <View pointerEvents="none" style={{ borderRadius: sticker && !bare ? 0 : 36, overflow: sticker && !bare ? 'visible' : 'hidden', backgroundColor: bare ? behind : undefined, transform: [{ scale }] }}>
+        <View pointerEvents="none" style={{ borderRadius: 36, overflow: 'hidden', backgroundColor: sticker ? behind : undefined, transform: [{ scale }] }}>
+          {sticker && <Checkers color={bare && !backdrop.dark ? '#FFFFFF12' : '#0000000D'} />}
           <ShareCard
             ref={picture}
             card={card}
@@ -106,17 +116,23 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
       </View>
       <Panel style={{ gap: space.md }}>
         <Segmented value={shape} onChange={setShape} options={[{ value: 'story', label: 'Story' }, { value: 'sticker', label: 'Sticker' }]} />
+        {sticker && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.sm }}>
+            <Icon name="layers-clear" size={18} color={c.textMuted} />
+            <Text variant="small" muted style={{ flex: 1 }}>Transparent background: only the design shows on your story.</Text>
+          </View>
+        )}
         <ChipRow>
           {TEMPLATES.map((t) => <Chip key={t.key} label={t.label} icon={t.icon} tone="accent" selected={t.key === template} onPress={() => setTemplate(t.key)} />)}
         </ChipRow>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.md }}>
-          {BACKDROPS.map((b) => (
+          {colors.map((b, i) => (
             <Tap
               key={b.name}
               haptic
               accessibilityLabel={b.name}
               accessibilityState={{ selected: b === backdrop }}
-              onPress={() => setBackdrop(b)}
+              onPress={() => setColorIndex(i)}
               style={{ width: 44, height: 44, borderRadius: 22, padding: 4, borderWidth: 2, borderColor: b === backdrop ? c.accent : 'transparent' }}
             >
               <View style={{ flex: 1, borderRadius: 18, backgroundColor: b.fill, borderWidth: 1, borderColor: c.outline }} />
@@ -153,6 +169,24 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
         )}
       </Panel>
     </Sheet>
+  );
+}
+
+const SQUARE = 20;
+
+/** The usual sign for "nothing here", only in the preview. */
+function Checkers({ color }: { color: string }) {
+  return (
+    // As big as a story, so it never has to resize
+    <Svg {...STORY} style={{ position: 'absolute', left: 0, top: 0 }}>
+      <Defs>
+        <Pattern id="checkers" width={SQUARE * 2} height={SQUARE * 2} patternUnits="userSpaceOnUse">
+          <Rect width={SQUARE} height={SQUARE} fill={color} />
+          <Rect x={SQUARE} y={SQUARE} width={SQUARE} height={SQUARE} fill={color} />
+        </Pattern>
+      </Defs>
+      <Rect {...STORY} fill="url(#checkers)" />
+    </Svg>
   );
 }
 
