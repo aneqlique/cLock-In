@@ -27,8 +27,6 @@ type Props = {
   errorTitle: string;
   /** False on pushed pages without the nav panel */
   tabs?: boolean;
-  /** Shown in place of the posts, for a second tab on the same page */
-  instead?: ReactElement;
 };
 
 /** A thin line from edge to edge between posts. */
@@ -38,7 +36,7 @@ function Divider() {
 }
 
 /** A page of posts, with likes, comments and the photo viewer wired up. */
-export function PostList({ header, top, query, onRefresh, empty, errorTitle, tabs = true, instead }: Props) {
+export function PostList({ header, top, query, onRefresh, empty, errorTitle, tabs = true }: Props) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const like = useToggleLike();
@@ -63,7 +61,7 @@ export function PostList({ header, top, query, onRefresh, empty, errorTitle, tab
   const openComments = useCallback((post: Post) => setCommentsFor(post._id), []);
   const openPhoto = useCallback((images: string[], index: number) => setViewer({ images, index }), []);
 
-  const placeholder = instead ?? (query.isPending ? (
+  const placeholder = query.isPending ? (
     <View style={{ gap: space.xs }}>
       <Skeleton height={380} />
       <Skeleton height={200} />
@@ -72,7 +70,7 @@ export function PostList({ header, top, query, onRefresh, empty, errorTitle, tab
     <EmptyState icon="cloud-off" title={errorTitle} message={errorMessage(query.error)} actionLabel="Try again" onAction={() => void query.refetch()} />
   ) : (
     empty
-  ));
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -80,7 +78,7 @@ export function PostList({ header, top, query, onRefresh, empty, errorTitle, tab
       <FlatList
         ref={list}
         style={BEHIND_HEADER.style}
-        data={instead ? [] : (query.data ?? [])}
+        data={query.data ?? []}
         {...autoplay}
         keyExtractor={(p) => p._id}
         renderItem={({ item }) => <PostCard post={item} onLike={like} onComments={openComments} onPhoto={openPhoto} onMore={setMenuFor} onShare={setShareFor} />}

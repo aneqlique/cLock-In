@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { api, errorMessage } from '@/api';
-import { Segmented } from '@/components/buttons';
+import { CircleButton, Segmented } from '@/components/buttons';
 import { EmptyState, Skeleton, toast } from '@/components/feedback';
 import { Panel } from '@/components/Panel';
 import { HeaderPanel, Screen } from '@/components/Screen';
@@ -101,7 +101,8 @@ export default function NotificationsScreen() {
       <Screen
         onRefresh={refresh}
         refreshing={refreshing}
-        header={<HeaderPanel title="Notifications" />}
+        tabs={false}
+        header={<HeaderPanel title="Notifications" left={<CircleButton icon="arrow-back" label="Back" onPress={() => router.back()} />} />}
       >
         <Panel padded={false} style={{ padding: space.sm }}>
           <Segmented<Filter>

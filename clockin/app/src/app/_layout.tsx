@@ -74,7 +74,7 @@ function Navigator() {
           <Stack.Screen name="insights" />
           <Stack.Screen name="post/[id]" />
           <Stack.Screen name="people" />
-          <Stack.Screen name="messages" />
+          <Stack.Screen name="notifications" />
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="blocked" />
           <Stack.Screen name="user/[id]" />

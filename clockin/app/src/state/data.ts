@@ -70,6 +70,18 @@ export function usePosts(userId: string) {
   return useQuery({ queryKey: ['posts', 'user', userId], queryFn: () => api.postsOf(userId), enabled: !!user });
 }
 
+/** Other people's posts you're tagged in, newest first. */
+export function useTagged() {
+  const { user } = useSession();
+  const me = user?._id;
+  return useQuery({
+    queryKey: ['posts', 'tagged', me],
+    // An older server ignores the question and answers with the whole feed
+    queryFn: async () => (await api.tagged()).filter((p) => p.people?.some((person) => person._id === me)),
+    enabled: !!me,
+  });
+}
+
 /** One post as a list, so likes and comments update it like everywhere else. Empty when it's gone. */
 export function usePost(id: string) {
   return useQuery({

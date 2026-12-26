@@ -23,7 +23,7 @@ export const api = {
 
   /** Also creates that day's repeating tasks. Returns all of the user's tasks. */
   tasks: (date: string) => request<{ tasks: Task[] }>('GET', `/tasks?date=${date}`).then((r) => r.tasks),
-  createTask: (input: TaskInput & { date: string }) => request<Task>('POST', '/tasks', input),
+  createTask: (input: TaskInput & { date: string } & Partial<Pick<Task, 'status' | 'completedAt' | 'images'>>) => request<Task>('POST', '/tasks', input),
   /** A new `date` moves the task there; a repeating one stops being part of its repeat. */
   updateTask: (id: string, updates: TaskUpdate) => request<Task>('PUT', `/tasks/${id}`, withIds(updates)),
   /** For a repeating task this deletes only that day. */
@@ -42,6 +42,7 @@ export const api = {
 
   feed: (scope: FeedScope) => request<Post[]>('GET', `/posts?scope=${scope}`),
   postsOf: (userId: string) => request<Post[]>('GET', `/posts?userId=${userId}`),
+  tagged: () => request<Post[]>('GET', '/posts?tagged=me'),
   post: (id: string) => request<Post>('GET', `/posts/${id}`),
   /** Takes your own tag off someone's post */
   removeMyTag: (postId: string) => request<{ message: string }>('DELETE', `/posts/${postId}/tag`),

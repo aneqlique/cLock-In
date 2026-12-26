@@ -35,13 +35,11 @@ export default function MessagesScreen() {
   return (
     <>
       <Screen
-        tabs={false}
         onRefresh={refresh}
         refreshing={refreshing}
         header={
           <HeaderPanel
             title="Messages"
-            left={<CircleButton icon="arrow-back" label="Back" onPress={() => router.back()} />}
             right={<CircleButton icon="edit" label="New message" onPress={() => setPicking(true)} />}
           />
         }

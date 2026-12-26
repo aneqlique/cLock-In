@@ -1,22 +1,17 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { CircleButton, Segmented } from '@/components/buttons';
-import { EmptyState, Skeleton } from '@/components/feedback';
+import { EmptyState } from '@/components/feedback';
 import { Panel } from '@/components/Panel';
 import { HeaderPanel } from '@/components/Screen';
-import { EntryGrid } from '@/features/journal/EntryGrid';
-import { JournalEntrySheet } from '@/features/journal/JournalEntrySheet';
-import { useInGroupPost } from '@/features/social/audience';
 import { EditProfileSheet } from '@/features/social/EditProfileSheet';
 import { useFollowRequests, usePerson, type Connection } from '@/features/social/people';
 import { NewPostButton } from '@/features/social/NewPostButton';
 import { PostList } from '@/features/social/PostList';
 import { ProfileCard } from '@/features/social/ProfileCard';
 import { lookOf, statusAt } from '@/lib/character';
-import { entryDate } from '@/lib/tasks';
-import type { Task } from '@/lib/types';
-import { useCategories, useClockTasks, useNow, usePosts, useTasks } from '@/state/data';
+import { useCategories, useClockTasks, useNow, usePosts, useTagged, useTasks } from '@/state/data';
 import { useSession, useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -27,6 +22,7 @@ export default function ProfileScreen() {
   const user = useUser();
   const { refreshUser } = useSession();
   const posts = usePosts(user._id);
+  const tagged = useTagged();
   const tasks = useTasks();
   const { clockTasks } = useClockTasks();
   const { byKey } = useCategories();
@@ -36,17 +32,10 @@ export default function ProfileScreen() {
   const me = usePerson(user._id);
   const counts = me.data?.counts;
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<'shared' | 'mine'>('shared');
-  const [entry, setEntry] = useState<Task | null>(null);
-  const inGroupPost = useInGroupPost();
-  // Finished tasks nobody else can see, newest first
-  const mine = useMemo(
-    () =>
-      tasks.data
-        ?.filter((t) => t.status === 'completed' && !t.setPublic && !inGroupPost(t._id))
-        .sort((a, b) => (entryDate(b)?.getTime() ?? 0) - (entryDate(a)?.getTime() ?? 0)),
-    [tasks.data, inGroupPost]
-  );
+  const [tab, setTab] = useState<'posts' | 'tagged'>('posts');
+  // The tab is only there while someone has you tagged
+  const hasTags = !!tagged.data?.length;
+  const onTagged = hasTags && tab === 'tagged';
   const open = (tab: Connection) => () => router.push({ pathname: '/people', params: { tab } });
 
   return (
@@ -85,34 +74,25 @@ export default function ProfileScreen() {
                 ],
               ]}
             />
-            <Panel padded={false} style={{ padding: space.sm }}>
-              <Segmented
-                value={tab}
-                onChange={setTab}
-                options={[{ value: 'shared', label: 'Shared', icon: 'people-outline' }, { value: 'mine', label: 'Only mine', icon: 'lock-outline' }]}
-              />
-            </Panel>
-            {tab === 'shared' && <NewPostButton />}
+            {hasTags && (
+              <Panel padded={false} style={{ padding: space.sm }}>
+                <Segmented
+                  value={onTagged ? 'tagged' : 'posts'}
+                  onChange={setTab}
+                  options={[{ value: 'posts', label: 'Posts', icon: 'grid-view' }, { value: 'tagged', label: 'Tagged', icon: 'person-pin' }]}
+                />
+              </Panel>
+            )}
+            {!onTagged && <NewPostButton />}
           </View>
         }
-        instead={
-          tab === 'shared' ? undefined : !mine || !posts.data ? (
-            // Until posts load we can't tell which entries are shared
-            posts.isError || tasks.isError ? <EmptyState icon="cloud-off" title="Couldn't load your entries" message="Pull down to try again." /> : <Skeleton height={230} />
-          ) : mine.length ? (
-            <EntryGrid tasks={mine} onOpen={setEntry} />
-          ) : (
-            <EmptyState icon="lock-outline" title="Nothing kept to yourself" message="Finished tasks you don't share show up here, for your eyes only." />
-          )
-        }
-        query={posts}
-        onRefresh={() => Promise.all([refreshUser().catch(() => {}), posts.refetch(), tasks.refetch(), me.refetch(), requests.refetch()])}
+        query={onTagged ? tagged : posts}
+        onRefresh={() => Promise.all([refreshUser().catch(() => {}), posts.refetch(), tagged.refetch(), tasks.refetch(), me.refetch(), requests.refetch()])}
         errorTitle="Couldn't load your posts"
         empty={
           <EmptyState icon="auto-awesome" title="Nothing shared yet" message="Share an entry from your Journal and it will show up here." />
         }
       />
-      <JournalEntrySheet task={entry} onClose={() => setEntry(null)} />
       <EditProfileSheet visible={editing} onClose={() => setEditing(false)} />
     </>
   );
