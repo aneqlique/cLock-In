@@ -16,12 +16,13 @@ import { Dial } from '@/features/clock/Dial';
 import { NowCard } from '@/features/clock/NowCard';
 import { OverdueSheet } from '@/features/clock/OverdueSheet';
 import { ScopeSheet } from '@/features/clock/ScopeSheet';
+import { useSkin } from '@/features/clock/skins';
 import { TaskCard } from '@/features/clock/TaskCard';
 import { TaskSheet } from '@/features/clock/TaskSheet';
 import { useFinishTask } from '@/features/clock/useFinishTask';
 import { useHiddenTasks } from '@/features/clock/useHiddenTasks';
 import { useOverdue } from '@/features/clock/useOverdue';
-import { StepsCard } from '@/features/health/StepsCard';
+import { StepsLine } from '@/features/health/StepsLine';
 import { JournalEntrySheet } from '@/features/journal/JournalEntrySheet';
 import { BellButton } from '@/features/notifications/BellButton';
 import { cardFromDay, type CardInfo } from '@/features/share/cards';
@@ -67,6 +68,7 @@ export default function ClockScreen() {
     visible.filter((t) => !t.done && t.start > now).sort((a, b) => a.start.getTime() - b.start.getTime())[0] ?? null;
   // Only asks while the Clock itself is in view: iOS can't open a sheet over another one
   const focused = useIsFocused();
+  const skin = useSkin({ tasks: showCharacter ? onClock : visible, current: showCharacter ? (onClock.find((t) => isActiveAt(t, now)) ?? null) : current, now, style: showCharacter ? undefined : style });
   const use24h = useUse24h();
   const { overdue, markAsked } = useOverdue(user._id, clockTasks, now);
   const [addingPhotos, setAddingPhotos] = useState(false);
@@ -162,19 +164,18 @@ export default function ClockScreen() {
           />
         }
       >
-        <Panel padded={false} style={{ alignItems: 'center', padding: space.md, paddingBottom: space.xl, gap: space.lg }}>
+        <Panel padded={false} style={{ alignItems: 'center', padding: space.md, paddingBottom: space.lg, gap: space.md }}>
           {showCharacter ? (
             <CharacterFace size={dialSize} tasks={onClock} now={now} />
           ) : (
             <Dial size={dialSize} style={style} tasks={visible} current={current} next={next} now={now} onTaskPress={openEditor} />
           )}
+          <StepsLine />
           <Progress tasks={visible} />
           <Legend tasks={visible} />
         </Panel>
 
-        <NowCard current={current} next={next} now={now} onDone={toggle} onPhotos={setAddingPhotos} />
-
-        <StepsCard />
+        <NowCard skin={skin} current={current} next={next} now={now} onDone={toggle} onPhotos={setAddingPhotos} />
 
         <Tap
           haptic

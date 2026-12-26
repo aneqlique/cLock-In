@@ -29,7 +29,7 @@ export function MomentsStrip() {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const moment = useShareMoment(current?.raw ?? null);
-  const share = () => (current ? moment.start() : toast('Moments go with the task you are doing. Start one on the Clock first.'));
+  const share = () => (current ? moment.open() : toast('Moments go with the task you are doing. Start one on the Clock first.'));
   if (!data) return null;
   return (
     <Panel padded={false} style={{ paddingVertical: space.md }}>

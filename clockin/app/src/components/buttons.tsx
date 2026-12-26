@@ -14,14 +14,16 @@ export function Icon({ name, size = 22, color }: { name: IconName; size?: number
 
 /** Round icon button. `active` makes it the solid accent. */
 export function CircleButton({
-  icon, children, label, onPress, size = 48, active, color, iconColor, dot, disabled, style,
+  icon, children, label, hint, onPress, onLongPress, size = 48, active, color, iconColor, dot, disabled, style,
 }: {
   icon?: IconName;
   /** Drawn in place of an icon */
   children?: ReactNode;
   /** Read by screen readers */
   label: string;
+  hint?: string;
   onPress?: () => void;
+  onLongPress?: () => void;
   size?: number;
   active?: boolean;
   color?: string;
@@ -37,10 +39,12 @@ export function CircleButton({
       haptic
       scaleTo={0.9}
       accessibilityLabel={label}
+      accessibilityHint={hint}
       accessibilityState={{ selected: active, disabled }}
       hitSlop={size < 44 ? (44 - size) / 2 : 0}
       disabled={disabled}
       onPress={onPress}
+      onLongPress={onLongPress}
       style={[
         {
           width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
@@ -61,7 +65,7 @@ export function CircleButton({
 
 /** Large pill button. */
 export function Button({
-  label, onPress, icon, loading, disabled, variant = 'primary', style,
+  label, onPress, icon, loading, disabled, variant = 'primary', color, textColor, style,
 }: {
   label: string;
   onPress?: () => void;
@@ -69,10 +73,15 @@ export function Button({
   loading?: boolean;
   disabled?: boolean;
   variant?: 'primary' | 'secondary' | 'danger';
+  /** Instead of the variant's colors */
+  color?: string;
+  textColor?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const { c } = useTheme();
-  const [bg, fg] = { primary: [c.accent, c.onAccent], secondary: [c.circle, c.text], danger: [c.danger, c.onDanger] }[variant];
+  const colors = { primary: [c.accent, c.onAccent], secondary: [c.circle, c.text], danger: [c.danger, c.onDanger] }[variant];
+  const bg = color ?? colors[0];
+  const fg = textColor ?? colors[1];
   return (
     <Tap
       haptic

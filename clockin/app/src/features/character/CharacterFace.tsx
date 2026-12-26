@@ -1,11 +1,10 @@
 import { View } from 'react-native';
 import { Grain } from '@/components/Panel';
 import { Text } from '@/components/Text';
-import { skinFor } from '@/features/clock/skins';
+import { useSkin } from '@/features/clock/skins';
 import { lookOf, statusAt } from '@/lib/character';
 import { formatClock } from '@/lib/dates';
 import { isActiveAt, type ClockTask } from '@/lib/tasks';
-import { useClockColor } from '@/state/clockStyle';
 import { useCategories } from '@/state/data';
 import { useUse24h, useUser } from '@/state/session';
 import { Character } from './Character';
@@ -16,9 +15,7 @@ export function CharacterFace({ size, tasks, now }: { size: number; tasks: Clock
   const { byKey } = useCategories();
   const use24h = useUse24h();
   const look = lookOf(statusAt(tasks, now, byKey, useUser().character));
-  const current = tasks.find((t) => isActiveAt(t, now));
-  const allDone = tasks.length > 0 && tasks.every((t) => t.done);
-  const skin = skinFor({ color: useClockColor(), hour: now.getHours(), allDone, tint: current ? byKey(current.category).color : undefined });
+  const skin = useSkin({ tasks, current: tasks.find((t) => isActiveAt(t, now)) ?? null, now });
   const circle = size - 64;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'flex-end' }}>

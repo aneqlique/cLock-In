@@ -1,4 +1,7 @@
-import type { ClockColor, ClockStyle } from '@/state/clockStyle';
+import type { ClockTask } from '@/lib/tasks';
+import { useClockColor, type ClockColor, type ClockStyle } from '@/state/clockStyle';
+import { useCategories } from '@/state/data';
+import { useTheme } from '@/theme/ThemeProvider';
 import { palette, TINT_NAMES } from '@/theme/tokens';
 
 /** Face colors: `ink` draws on the face, `track` sits behind the arcs. */
@@ -28,4 +31,13 @@ export function skinFor({ color, style = 'cute', tint, hour, allDone, dark = fal
   if (hour >= 21 || hour < 6) return SKINS.black; // asleep
   if (hour >= 18) return { face: '#D5C7B0', ink: palette.ink, track: '#FFFFFF73', dark: false }; // winding down: deeper beige
   return SKINS.beige; // awake
+}
+
+/** The colors right now, shared by the clock, the character's circle and the current task card. */
+export function useSkin({ tasks, current, now, style }: { tasks: ClockTask[]; current: ClockTask | null; now: Date; style?: ClockStyle }): Skin {
+  const { dark } = useTheme();
+  const { byKey } = useCategories();
+  const color = useClockColor();
+  const allDone = tasks.length > 0 && tasks.every((t) => t.done);
+  return skinFor({ color, style, dark, allDone, hour: now.getHours(), tint: current ? byKey(current.category).color : undefined });
 }

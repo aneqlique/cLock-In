@@ -14,6 +14,7 @@ import { Text } from '@/components/Text';
 import { MAX_PHOTOS, pickPhotos, takePhoto, type NewPhoto } from '@/features/journal/pickPhotos';
 import { dateKey } from '@/lib/dates';
 import type { Task } from '@/lib/types';
+import { useSendSoon } from './sendSoon';
 import { usePatchTask } from '@/state/data';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
@@ -21,25 +22,30 @@ import { radius, space } from '@/theme/tokens';
 type Shot = { uri: string; isNew: boolean };
 
 /**
- * Sends friends a photo of the task you're doing. The camera opens right away; the sheet
- * after it only needs a tap to send. A task that already has photos starts with its latest.
+ * Shows friends the task you're doing. `quick` opens the camera and sends the photo by itself.
+ * `open` shows the sheet with a note and your library, starting with the task's latest photo.
  */
 export function useShareMoment(task: Task | null, onOpen?: (open: boolean) => void) {
   const [first, setFirst] = useState<{ photo: Shot | null } | null>(null);
-  const start = async () => {
+  const sendSoon = useSendSoon();
+  const quick = async () => {
     if (!task) return;
     onOpen?.(true);
-    const saved = task.images?.at(-1);
-    if (saved) return setFirst({ photo: { uri: saved, isNew: false } });
     const [shot] = await takePhoto();
-    // Without one, the sheet still offers the library
-    setFirst({ photo: shot ? { uri: shot.uri, isNew: true } : null });
+    onOpen?.(false);
+    if (shot) sendSoon(task, shot.uri);
+  };
+  const open = () => {
+    if (!task) return;
+    const saved = task.images?.at(-1);
+    onOpen?.(true);
+    setFirst({ photo: saved ? { uri: saved, isNew: false } : null });
   };
   const close = () => {
     setFirst(null);
     onOpen?.(false);
   };
-  return { start: () => void start(), sheet: task && first ? <Share task={task} first={first.photo} onClose={close} /> : null };
+  return { quick: () => void quick(), open, sheet: task && first ? <Share task={task} first={first.photo} onClose={close} /> : null };
 }
 
 /** New photos also go to the task's Journal entry. */

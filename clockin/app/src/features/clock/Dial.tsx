@@ -9,13 +9,12 @@ import { Text } from '@/components/Text';
 import { categoryIcon, type IconName } from '@/lib/categories';
 import { formatClock, formatDuration, formatHourLabel } from '@/lib/dates';
 import { coversMinute, type ClockTask } from '@/lib/tasks';
-import { useClockColor, type ClockColor, type ClockStyle } from '@/state/clockStyle';
+import { type ClockColor, type ClockStyle } from '@/state/clockStyle';
 import { useCategories } from '@/state/data';
 import { useUse24h } from '@/state/session';
-import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, palette, tintOn } from '@/theme/tokens';
 import { minutesLeft } from './NowCard';
-import { skinFor } from './skins';
+import { skinFor, useSkin } from './skins';
 
 const TAU = Math.PI * 2;
 const angleOf = (minute: number) => (minute / 1440) * TAU - Math.PI / 2;
@@ -36,14 +35,11 @@ type Props = {
  * never change, only the color follows the current task and the time of day.
  */
 export function Dial({ size, style, tasks, current, next, now, onTaskPress }: Props) {
-  const { dark } = useTheme();
   const { byKey } = useCategories();
   const use24h = useUse24h();
   const cute = style === 'cute';
   const doneCount = tasks.filter((t) => t.done).length;
-  const allDone = tasks.length > 0 && doneCount === tasks.length;
-  const color = useClockColor();
-  const skin = skinFor({ color, style, dark, allDone, hour: now.getHours(), tint: current ? byKey(current.category).color : undefined });
+  const skin = useSkin({ tasks, current, now, style });
 
   const mid = size / 2;
   const r = mid - 6; // room for the sun and moon on the rim
