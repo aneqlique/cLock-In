@@ -9,6 +9,7 @@ import { Panel } from '@/components/Panel';
 import { HeaderPanel, Screen } from '@/components/Screen';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
+import { StepsPanel } from '@/features/health/StepsPanel';
 import { categoryIcon } from '@/lib/categories';
 import { MONTHS, addDays, formatDay, formatDuration, isSameDay, isoWeekday, startOfDay, weekStart } from '@/lib/dates';
 import { weekInsights, type WeekInsights } from '@/lib/insights';
@@ -37,6 +38,13 @@ export default function InsightsScreen() {
 
   const start = addDays(weekStart(now), -7 * back);
   const week = useMemo(() => weekInsights(clockTasks, addDays(weekStart(now), -7 * back), now), [clockTasks, now, back]);
+  // One day of the week, or null for all of it
+  const [picked, setPicked] = useState<number | null>(null);
+  const day = picked === null ? null : week.days[picked];
+  const turnTo = (weeks: number) => {
+    setBack(weeks);
+    setPicked(null);
+  };
   const older = clockTasks.some((t) => t.done && t.start < start);
 
   const refresh = async () => {
@@ -57,8 +65,8 @@ export default function InsightsScreen() {
           <Text variant="subtitle">{back === 0 ? 'This week' : back === 1 ? 'Last week' : `${back} weeks ago`}</Text>
           <Text variant="small" muted>{weekRange(start)}</Text>
         </View>
-        <ArrowButton dir="left" label="Previous week" disabled={!older} onPress={() => setBack(back + 1)} />
-        <ArrowButton dir="right" label="Next week" disabled={back === 0} onPress={() => setBack(back - 1)} />
+        <ArrowButton dir="left" label="Previous week" disabled={!older} onPress={() => turnTo(back + 1)} />
+        <ArrowButton dir="right" label="Next week" disabled={back === 0} onPress={() => turnTo(back - 1)} />
       </Panel>
 
       {isPending ? (
@@ -73,9 +81,10 @@ export default function InsightsScreen() {
         />
       ) : (
         <>
-          <Total week={week} current={back === 0} />
-          <Days key={back} week={week} now={now} />
-          <Categories week={week} />
+          <Total week={week} day={day} current={back === 0} />
+          <Days week={week} now={now} picked={picked} onPick={setPicked} />
+          <Categories shown={day ?? week} />
+          <StepsPanel days={day ? [day.date] : week.days.map((d) => d.date)} />
           <Text variant="small" muted center style={{ padding: space.lg }}>
             Finished tasks count with their planned time, on the day they were planned for.
           </Text>
@@ -85,15 +94,18 @@ export default function InsightsScreen() {
   );
 }
 
-function Total({ week, current }: { week: WeekInsights; current: boolean }) {
+type Day = WeekInsights['days'][number];
+
+function Total({ week, day, current }: { week: WeekInsights; day: Day | null; current: boolean }) {
+  const shown = day ?? week;
   const change = week.minutes - week.before;
   const other = current ? 'this time last week' : 'the week before';
   return (
     <Panel style={{ gap: 2 }}>
-      <Text variant="label" muted>Time on finished tasks</Text>
-      <Text variant="display">{formatDuration(week.minutes)}</Text>
-      <Text>{`${week.done} of ${count(week.planned)} done`}</Text>
-      {week.before > 0 && (
+      <Text variant="label" muted accessibilityLiveRegion="polite">{day ? formatDay(day.date) : 'Time on finished tasks'}</Text>
+      <Text variant="display">{shown.minutes ? formatDuration(shown.minutes) : 'Nothing finished'}</Text>
+      <Text>{shown.planned ? `${shown.done} of ${count(shown.planned)} done` : 'No tasks planned'}</Text>
+      {!day && week.before > 0 && (
         <Text variant="small" muted>
           {change === 0 ? `The same as ${other}` : `${formatDuration(Math.abs(change))} ${change > 0 ? 'more' : 'less'} than ${other}`}
         </Text>
@@ -102,21 +114,16 @@ function Total({ week, current }: { week: WeekInsights; current: boolean }) {
   );
 }
 
-/** One bar a day. Tap one to read it. */
-function Days({ week, now }: { week: WeekInsights; now: Date }) {
+/** One bar a day. Tap one to see only that day, and again for the whole week. */
+function Days({ week, now, picked, onPick }: { week: WeekInsights; now: Date; picked: number | null; onPick: (day: number | null) => void }) {
   const { c } = useTheme();
   const most = Math.max(...week.days.map((d) => d.minutes));
-  const [picked, setPicked] = useState(() => {
-    const today = week.days.findIndex((d) => isSameDay(d.date, now) && d.minutes > 0);
-    return today >= 0 ? today : week.days.findIndex((d) => d.minutes === most);
-  });
-  const day = week.days[picked];
   return (
     <Panel style={{ gap: space.lg }}>
       <View>
         <Text variant="title" accessibilityRole="header">By day</Text>
         <Text variant="small" muted accessibilityLiveRegion="polite">
-          {`${formatDay(day.date)} · ${day.done ? `${formatDuration(day.minutes)} · ${count(day.done)}` : 'nothing finished'}`}
+          {picked === null ? 'Tap a day to see only that one' : 'Tap it again for the whole week'}
         </Text>
       </View>
       <View style={{ flexDirection: 'row' }}>
@@ -127,7 +134,7 @@ function Days({ week, now }: { week: WeekInsights; now: Date }) {
             disabled={d.date > startOfDay(now) && !d.minutes}
             accessibilityLabel={`${formatDay(d.date)}, ${d.done ? `${formatDuration(d.minutes)}, ${count(d.done)}` : 'nothing finished'}`}
             accessibilityState={{ selected: i === picked }}
-            onPress={() => setPicked(i)}
+            onPress={() => onPick(i === picked ? null : i)}
             style={{ flex: 1, alignItems: 'center', gap: 6 }}
           >
             <View style={{ height: PLOT_HEIGHT, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end', borderBottomWidth: 1, borderColor: c.outline }}>
@@ -135,12 +142,12 @@ function Days({ week, now }: { week: WeekInsights; now: Date }) {
                 <View
                   style={{
                     width: 22, height: Math.max(4, (d.minutes / most) * PLOT_HEIGHT), borderTopLeftRadius: 6, borderTopRightRadius: 6,
-                    backgroundColor: i === picked ? c.sage : c.outline,
+                    backgroundColor: picked === null || i === picked ? c.sage : c.outline,
                   }}
                 />
               )}
             </View>
-            <Text variant="label" muted={i !== picked}>{'MTWTFSS'[isoWeekday(d.date) - 1]}</Text>
+            <Text variant="label" muted={picked !== null && i !== picked}>{'MTWTFSS'[isoWeekday(d.date) - 1]}</Text>
           </Tap>
         ))}
       </View>
@@ -148,15 +155,16 @@ function Days({ week, now }: { week: WeekInsights; now: Date }) {
   );
 }
 
-function Categories({ week }: { week: WeekInsights }) {
+function Categories({ shown }: { shown: Pick<Day, 'minutes' | 'categories'> }) {
   const { c, tint, onTint } = useTheme();
   const { byKey } = useCategories();
+  if (!shown.categories.length) return null;
   return (
     <Panel style={{ gap: space.lg }}>
       <Text variant="title" accessibilityRole="header">By category</Text>
-      {week.categories.map(({ key, minutes, done }) => {
+      {shown.categories.map(({ key, minutes, done }) => {
         const category = byKey(key);
-        const share = (minutes / week.minutes) * 100;
+        const share = (minutes / shown.minutes) * 100;
         const percent = share < 1 ? 'under 1%' : `${Math.round(share)}%`;
         return (
           <View
