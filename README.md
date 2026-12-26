@@ -84,7 +84,8 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Swipeable week view** with dots on days that have entries, plus a **month view** where each day shows its latest photo or category. Tap a day to see its entries.
 - **Search across all entries** by title, category, notes, time or date.
 - Add up to **10 photos per entry** (stored on Cloudinary), edit details, or delete. Photos are shrunk and stripped of location data before they are uploaded.
-- **Crop** photos when you add them, or later: original, 1:1, 4:5, 3:4, 4:3 or 16:9, with pinch and drag.
+- **Crop** photos before they're uploaded: original, 1:1, 4:5, 3:4, 4:3 or 16:9, with pinch and drag.
+- **Change the order** of photos any time, also after saving or posting: hold one and drag it.
 - Give an entry a **song** and a **place**. They come along when you share it.
 - **Share** any entry with everyone or just friends, or keep it to yourself.
 
@@ -115,6 +116,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 
 ### Pictures for your story
 - Turn a finished task, a post or **your whole day** into a picture, with your photo, your character and the clock.
+- Four templates: a **Card**, a dotted **List**, words along the **Side**, or the time in **Big** numbers. Your character can be shown or left out.
 - **Story** (1080 × 1920) or a see-through **sticker**, in five colors.
 - **Save** it to your phone's photos, or **share** it to Instagram or any other app.
 - Your day only shows icons and colors, never the names of your tasks.
@@ -126,7 +128,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Friends** see your character on your profile and next to your photo in the Moments row. They see the kind of task ("Working"), **never its name**, and you can turn this off in Settings.
 
 ### Home screen widgets
-- Four separate widgets for **iPhone and Android**: a **sticky-note to-do list**, the **cute clock** with your day on it, the **latest moment** from a friend, and **you and your friends** as characters.
+- Five separate widgets for **iPhone and Android**: a **sticky-note to-do list**, the **cute clock** with your day on it, a **digital clock** with your current task and list, the **latest moment** from a friend, and **you and your friends** as characters.
 - The friends widget shows one friend at a time, or a grid once you have four or more. Tap to open a profile, or tap the arrow to see more friends without opening the app.
 - They update when you use the app, and now and then in the background. On iPhone, the clock's hand also moves by itself.
 - Logging out clears them.
