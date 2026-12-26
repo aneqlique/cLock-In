@@ -15,7 +15,7 @@ const COLUMNS = 3;
 const GAP = space.sm;
 const HOLD = 220; // ms, so a quick swipe still scrolls the page
 
-export type GridPhoto = { id: string; uri: string; /** Not uploaded yet, so it can still be cropped */ isNew?: boolean };
+export type GridPhoto = { id: string; uri: string; /** Not uploaded yet, so it can still be edited */ isNew?: boolean };
 
 /** Uploaded photos. The place is in the id, because the same photo can be there twice. */
 export const savedPhotos = (urls: string[]): GridPhoto[] => urls.map((uri, i) => ({ id: `${urls.indexOf(uri) === i ? '' : i}${uri}`, uri }));
@@ -151,7 +151,7 @@ function Tile({ photo, index, count, size, active, x, y, disabled, onMove, onCro
           collapsable={false}
           accessible
           accessibilityRole={onCrop ? 'button' : 'image'}
-          accessibilityLabel={`Photo ${index + 1} of ${count}${onCrop ? ', tap to crop' : ''}`}
+          accessibilityLabel={`Photo ${index + 1} of ${count}${onCrop ? ', tap to edit' : ''}`}
           accessibilityActions={count > 1 ? [{ name: 'earlier', label: 'Move earlier' }, { name: 'later', label: 'Move later' }] : undefined}
           onAccessibilityTap={onCrop}
           onAccessibilityAction={({ nativeEvent: { actionName } }) => {
@@ -167,7 +167,7 @@ function Tile({ photo, index, count, size, active, x, y, disabled, onMove, onCro
           )}
           {onCrop && (
             <View pointerEvents="none" style={{ position: 'absolute', right: 6, bottom: 6, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000A6' }}>
-              <Icon name="crop" size={13} color="#FFFFFF" />
+              <Icon name="tune" size={13} color="#FFFFFF" />
             </View>
           )}
         </View>

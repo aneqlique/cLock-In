@@ -5,7 +5,7 @@ import { characterTimeline, clockTimeline, counterAt, digitalTimeline, friendLoo
 import { lookOf, outfitFor } from '../character';
 import { shortCount } from '../count';
 import { findCategory, READY_MADE } from '../categories';
-import { cropRect, dragLimit, UNTOUCHED } from '../crop';
+import { cropRect, keepInside, largestFrame, mirrored, turnedRight, UNTOUCHED } from '../crop';
 import { dateKey, formatDuration, formatRange, parseDateKey } from '../dates';
 import { weekInsights } from '../insights';
 import { withNames } from '../people';
@@ -260,15 +260,39 @@ test('counts next to an icon stay short', () => {
 
 test('cropping takes the part of the photo inside the frame, and never leaves the photo', () => {
   const photo = { width: 4000, height: 3000 };
-  expect(cropRect(photo, UNTOUCHED)).toEqual({ width: 4000, height: 3000, originX: 0, originY: 0 });
+  expect(cropRect(photo, photo, UNTOUCHED)).toEqual({ width: 4000, height: 3000, originX: 0, originY: 0 });
   const square = { ...UNTOUCHED, ratio: 1 };
-  expect(cropRect(photo, square)).toEqual({ width: 3000, height: 3000, originX: 500, originY: 0 });
+  expect(cropRect(photo, photo, square)).toEqual({ width: 3000, height: 3000, originX: 500, originY: 0 });
   // Dragged all the way right, the left edge of the photo shows
-  const { x } = dragLimit(photo, 1, 1);
-  expect(cropRect(photo, { ...square, x }).originX).toBe(0);
-  expect(cropRect(photo, { ...square, x: -x }).originX).toBe(1000);
-  expect(cropRect(photo, { ...square, zoom: 2 })).toEqual({ width: 1500, height: 1500, originX: 1250, originY: 750 });
-  expect(cropRect(photo, { ...square, x: 9, y: -9 })).toEqual({ width: 3000, height: 3000, originX: 0, originY: 0 });
+  const { x, y } = keepInside(photo, { ...square, x: 9, y: 9 });
+  expect(y).toBe(0);
+  expect(cropRect(photo, photo, { ...square, x }).originX).toBe(0);
+  expect(cropRect(photo, photo, { ...square, x: -x }).originX).toBe(1000);
+  expect(cropRect(photo, photo, { ...square, zoom: 2 })).toEqual({ width: 1500, height: 1500, originX: 1250, originY: 750 });
+});
+
+test('a turned, tilted or flipped photo still fills the frame', () => {
+  const photo = { width: 4000, height: 3000 };
+  expect(cropRect(photo, { width: 3000, height: 4000 }, turnedRight(UNTOUCHED))).toEqual({ width: 3000, height: 4000, originX: 0, originY: 0 });
+  expect(mirrored({ ...UNTOUCHED, turns: 1, tilt: 10, x: 0.2 })).toMatchObject({ flip: true, turns: 3, tilt: -10, x: -0.2 });
+
+  for (const tilt of [-45, -12, 0, 7, 45]) {
+    for (const ratio of [null, 1, 0.8]) {
+      for (const turns of [0, 1]) {
+        const edit = keepInside(photo, { ...UNTOUCHED, ratio, turns, tilt, zoom: 1.5, x: 5, y: -5 });
+        const full = largestFrame(photo, edit);
+        const [w, h] = [full.width / 1.5, full.height / 1.5];
+        const a = (tilt * Math.PI) / 180;
+        const [halfWidth, halfHeight] = turns ? [1500, 2000] : [2000, 1500];
+        for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const px = (sx / 2 - edit.x) * w;
+          const py = (sy / 2 - edit.y) * h;
+          expect(Math.abs(px * Math.cos(a) + py * Math.sin(a))).toBeLessThanOrEqual(halfWidth + 0.01);
+          expect(Math.abs(py * Math.cos(a) - px * Math.sin(a))).toBeLessThanOrEqual(halfHeight + 0.01);
+        }
+      }
+    }
+  }
 });
 
 test('task alerts are the reminders that went off for tasks still open', () => {

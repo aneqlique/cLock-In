@@ -13,7 +13,7 @@ let nextId = 1;
 
 type Props = { photos: GridPhoto[]; onChange: (photos: GridPhoto[]) => void; disabled?: boolean };
 
-/** Up to 10 photos to add, remove and put in order. New ones can be cropped until they're saved. */
+/** Up to 10 photos to add, remove and put in order. New ones can be edited until they're saved. */
 export function PhotoEditor({ photos, onChange, disabled }: Props) {
   const { c } = useTheme();
   const [cropper, crop] = useCropper();
@@ -29,7 +29,7 @@ export function PhotoEditor({ photos, onChange, disabled }: Props) {
     if (cropped) onChange(photos.map((p, j) => (j === i ? { ...p, uri: cropped[0] } : p)));
   };
 
-  const hints = [total > 1 && 'Hold and drag to change the order.', photos.some((p) => p.isNew) && 'Tap a new photo to crop it before you save.'].filter(Boolean);
+  const hints = [total > 1 && 'Hold and drag to change the order.', photos.some((p) => p.isNew) && 'Tap a new photo to edit it before you save.'].filter(Boolean);
   return (
     <View>
       <FieldLabel right={<Text variant="small" muted>{`${total}/${MAX_PHOTOS}`}</Text>}>Photos</FieldLabel>

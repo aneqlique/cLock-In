@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { FlipType, ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { cropRect, type Edit } from './crop';
 
 /**
@@ -32,7 +32,13 @@ export async function openForCrop(uri: string): Promise<WorkingPhoto> {
   return { uri: copy, width, height };
 }
 
+/** Flips, turns and crops a photo, in that order. */
 export async function cropPhoto(photo: WorkingPhoto, edit: Edit): Promise<string> {
-  const image = await ImageManipulator.manipulate(photo.uri).crop(cropRect(photo, edit)).renderAsync();
+  const context = ImageManipulator.manipulate(photo.uri);
+  if (edit.flip) context.flip(FlipType.Horizontal);
+  const angle = edit.turns * 90 + edit.tilt;
+  if (angle) context.rotate(angle);
+  const canvas = await context.renderAsync();
+  const image = await context.crop(cropRect(photo, canvas, edit)).renderAsync();
   return (await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.92 })).uri;
 }
