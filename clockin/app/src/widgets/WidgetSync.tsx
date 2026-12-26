@@ -6,6 +6,7 @@ import { useMoments } from '@/features/moments/moments';
 import { formatClock } from '@/lib/dates';
 import { isOnClock } from '@/lib/tasks';
 import { useCategories, useClockTasks, useNow } from '@/state/data';
+import { useClockColor } from '@/state/clockStyle';
 import { useUse24h, useUser } from '@/state/session';
 import { startWidgetRefresh } from './background';
 import { updateCharacter, updateClock, updateDigital, updateMoment, updateTodo } from './update';
@@ -32,6 +33,7 @@ export function WidgetSync() {
   const use24h = useUse24h();
   const { byKey } = useCategories();
   const now = useNow();
+  const clockColor = useClockColor();
   const halfHour = Math.floor(now.getTime() / 1_800_000);
   const today = useMemo(() => clockTasks.filter((t) => isOnClock(t, new Date(halfHour * 1_800_000))), [clockTasks, halfHour]);
   const face = useRef<Svg>(null);
@@ -67,7 +69,7 @@ export function WidgetSync() {
       active = false;
       clearTimeout(timer);
     };
-  }, [data, clockTasks, use24h, halfHour]);
+  }, [data, clockTasks, use24h, halfHour, clockColor]);
 
   useEffect(() => {
     if (!data) return;
@@ -82,8 +84,8 @@ export function WidgetSync() {
 
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: -FACE * 3, top: 0 }}>
-      <ClockFace ref={face} size={FACE} tasks={today} />
-      <ClockFace ref={empty} size={FACE} tasks={[]} />
+      <ClockFace ref={face} size={FACE} tasks={today} color={clockColor} />
+      <ClockFace ref={empty} size={FACE} tasks={[]} color={clockColor} />
       {TINTS && (
         <>
           <ClockFace ref={tinted} size={FACE} tasks={today} night />

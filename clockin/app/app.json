@@ -19,7 +19,7 @@
     "android": {
       "package": "com.aneqlique.clockin",
       "adaptiveIcon": { "backgroundColor": "#EAE6E0", "foregroundImage": "./assets/adaptive-icon.png" },
-      "blockedPermissions": ["android.permission.READ_MEDIA_VISUAL_USER_SELECTED"]
+      "blockedPermissions": ["android.permission.READ_MEDIA_VISUAL_USER_SELECTED", "android.permission.ACTIVITY_RECOGNITION"]
     },
     "plugins": [
       "expo-router",
@@ -43,6 +43,7 @@
         "recordAudioAndroid": false,
         "enableBackgroundPlayback": false
       }],
+      ["expo-sensors", { "motionPermission": "Count your steps, to show them next to your day." }],
       ["expo-location", {
         "locationWhenInUsePermission": "Suggest a place name for your post.",
         "locationAlwaysAndWhenInUsePermission": false,

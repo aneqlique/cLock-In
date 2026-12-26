@@ -21,7 +21,9 @@ import { TaskSheet } from '@/features/clock/TaskSheet';
 import { useFinishTask } from '@/features/clock/useFinishTask';
 import { useHiddenTasks } from '@/features/clock/useHiddenTasks';
 import { useOverdue } from '@/features/clock/useOverdue';
+import { StepsCard } from '@/features/health/StepsCard';
 import { JournalEntrySheet } from '@/features/journal/JournalEntrySheet';
+import { BellButton } from '@/features/notifications/BellButton';
 import { cardFromDay, type CardInfo } from '@/features/share/cards';
 import { CardSheet, PictureButton } from '@/features/share/CardSheet';
 import { formatClock, formatDay, greeting, isSameDay } from '@/lib/dates';
@@ -53,7 +55,7 @@ export default function ClockScreen() {
   const [editor, setEditor] = useState<{ key: number; open: boolean; task: ClockTask | null }>({ key: 0, open: false, task: null });
   const [deleting, setDeleting] = useState<ClockTask | null>(null);
   const [dayCard, setDayCard] = useState<CardInfo | null>(null);
-  const [journalTask, setJournalTask] = useState<Task | null>(null);
+  const [journalTask, setJournalTask] = useState<{ task: Task; editing: boolean } | null>(null);
 
   // Earlier days' tasks leave the clock at midnight.
   const onClock = useMemo(() => clockTasks.filter((t) => isOnClock(t, now)), [clockTasks, now]);
@@ -103,7 +105,7 @@ export default function ClockScreen() {
   const finish = async (task: ClockTask, at?: Date) => {
     const updated = await finishTask(task, at);
     if (updated && !task.done) {
-      toast(`Nice! "${task.title}" is done.`, at ? undefined : { label: 'Add to journal', onPress: () => setJournalTask(updated) });
+      toast(`Nice! "${task.title}" is done.`, at ? undefined : { label: 'Add to journal', onPress: () => setJournalTask({ task: updated, editing: true }) });
     }
   };
 
@@ -156,7 +158,7 @@ export default function ClockScreen() {
                 {showCharacter ? undefined : <Creature width={29} color={c.text} handColor={c.circle} />}
               </CircleButton>
             }
-            right={<CircleButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />}
+            right={<BellButton />}
           />
         }
       >
@@ -171,6 +173,8 @@ export default function ClockScreen() {
         </Panel>
 
         <NowCard current={current} next={next} now={now} onDone={toggle} onPhotos={setAddingPhotos} />
+
+        <StepsCard />
 
         <Tap
           haptic
@@ -227,6 +231,8 @@ export default function ClockScreen() {
               current={t.id === current?.id}
               onToggle={() => toggle(t)}
               onEdit={() => openEditor(t)}
+              // An empty entry opens ready to fill in
+              onJournal={() => setJournalTask({ task: t.raw, editing: !t.raw.images?.length && !t.raw.description })}
               onDelete={() => askDelete(t)}
               onHide={() => hideTask(t)}
             />
@@ -277,7 +283,7 @@ export default function ClockScreen() {
         onAllowed={() => void refresh()}
       />
       <CardSheet card={dayCard} onClose={() => setDayCard(null)} />
-      <JournalEntrySheet task={journalTask} startEditing onClose={() => setJournalTask(null)} />
+      <JournalEntrySheet task={journalTask?.task ?? null} startEditing={journalTask?.editing} onClose={() => setJournalTask(null)} />
     </>
   );
 }

@@ -9,26 +9,16 @@ import { Text } from '@/components/Text';
 import { categoryIcon, type IconName } from '@/lib/categories';
 import { formatClock, formatDuration, formatHourLabel } from '@/lib/dates';
 import { coversMinute, type ClockTask } from '@/lib/tasks';
-import type { ClockStyle } from '@/state/clockStyle';
+import { useClockColor, type ClockColor, type ClockStyle } from '@/state/clockStyle';
 import { useCategories } from '@/state/data';
 import { useUse24h } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, palette, tintOn } from '@/theme/tokens';
 import { minutesLeft } from './NowCard';
+import { skinFor } from './skins';
 
 const TAU = Math.PI * 2;
 const angleOf = (minute: number) => (minute / 1440) * TAU - Math.PI / 2;
-
-/** Face colors: `ink` draws on the face, `track` sits behind the arcs. */
-type Skin = { face: string; ink: string; track: string; dark: boolean };
-
-function skinFor(style: ClockStyle, dark: boolean, hour: number, allDone: boolean): Skin {
-  if (style === 'classic') return { face: dark ? palette.night : '#151515', ink: palette.cream, track: '#FFFFFF14', dark: true };
-  if (allDone) return { face: '#C9CFB2', ink: palette.ink, track: '#FFFFFF80', dark: false }; // pleased: pale olive
-  if (hour >= 21 || hour < 6) return { face: '#211E1B', ink: palette.cream, track: '#FFFFFF17', dark: true }; // asleep: soft black
-  if (hour >= 18) return { face: '#D5C7B0', ink: palette.ink, track: '#FFFFFF73', dark: false }; // winding down: deeper beige
-  return { face: '#E9E0D1', ink: palette.ink, track: '#FFFFFF99', dark: false }; // awake: beige
-}
 
 type Props = {
   size: number;
@@ -43,7 +33,7 @@ type Props = {
 /**
  * The 24-hour clock: today's tasks as arcs around the ring and a hand at the
  * current time. In the cute style the face is the creature's head; its shapes
- * never change, only the color and grain follow the time of day.
+ * never change, only the color follows the current task and the time of day.
  */
 export function Dial({ size, style, tasks, current, next, now, onTaskPress }: Props) {
   const { dark } = useTheme();
@@ -52,7 +42,8 @@ export function Dial({ size, style, tasks, current, next, now, onTaskPress }: Pr
   const cute = style === 'cute';
   const doneCount = tasks.filter((t) => t.done).length;
   const allDone = tasks.length > 0 && doneCount === tasks.length;
-  const skin = skinFor(style, dark, now.getHours(), allDone);
+  const color = useClockColor();
+  const skin = skinFor({ color, style, dark, allDone, hour: now.getHours(), tint: current ? byKey(current.category).color : undefined });
 
   const mid = size / 2;
   const r = mid - 6; // room for the sun and moon on the rim
@@ -154,13 +145,13 @@ export function Dial({ size, style, tasks, current, next, now, onTaskPress }: Pr
 }
 
 /** The cute clock as one still drawing, without a hand, for the home screen widget. */
-export function ClockFace({ size, tasks, night = false, ref }: { size: number; tasks: ClockTask[]; night?: boolean; ref: Ref<Svg> }) {
+export function ClockFace({ size, tasks, night = false, color = 'task', ref }: { size: number; tasks: ClockTask[]; night?: boolean; color?: ClockColor; ref: Ref<Svg> }) {
   const { byKey } = useCategories();
   const use24h = useUse24h();
   const mid = size / 2;
   const r = mid - 2;
   const allDone = tasks.length > 0 && tasks.every((t) => t.done);
-  const skin = skinFor('cute', false, night ? 23 : 12, allDone && !night);
+  const skin = skinFor({ color, hour: night ? 23 : 12, allDone: allDone && !night });
   const width = r * 0.72;
   return (
     <Svg ref={ref} width={size} height={size}>
