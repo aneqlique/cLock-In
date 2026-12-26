@@ -33,11 +33,13 @@ const findPosts = async (filter, viewerId) => {
   }));
 };
 
-// The feed (?scope=following or friends narrows it), or one person's posts with ?userId=
+// The feed (?scope=following or friends narrows it), one person's posts with ?userId=, or the ones you're tagged in with ?tagged=me
 const getPosts = async (req, res) => {
-  const { userId, scope } = req.query;
+  const { userId, scope, tagged } = req.query;
   let filter;
-  if (userId === undefined) {
+  if (tagged === 'me') {
+    filter = { people: req.user.id, userId: { $nin: await hiddenAuthorIds(req.user.id) } };
+  } else if (userId === undefined) {
     filter = { userId: { $nin: await hiddenAuthorIds(req.user.id) } };
     const narrow = Object.hasOwn(FEED_SCOPES, scope) && FEED_SCOPES[scope];
     if (narrow) filter.userId.$in = await narrow(req.user.id);

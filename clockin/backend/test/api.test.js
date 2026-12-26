@@ -816,6 +816,9 @@ test('friends can be tagged, are told once, and can take their tag off', async (
   await ana.api('put', `/tasks/${task._id}`, { description: 'Nice' }).expect(200);
   assert.equal((await told()).length, 1);
   const { postId } = (await told())[0];
+  const tagged = async (user) => (await user.api('get', '/posts?tagged=me').expect(200)).body.map((p) => p._id);
+  assert.deepEqual(await tagged(bo), [postId]);
+  assert.deepEqual(await tagged(ana), []);
   const seen = async (user) => (await user.api('get', `/posts/${postId}`).expect(200)).body.people.map((p) => p.username);
   assert.deepEqual(await seen(cy), ['bo']);
   assert.equal((await bo.api('get', `/posts/${postId}`)).body.people[0].email, undefined);
@@ -825,6 +828,7 @@ test('friends can be tagged, are told once, and can take their tag off', async (
   assert.deepEqual(await seen(cy), []);
 
   await bo.api('delete', `/posts/${postId}/tag`).expect(200);
+  assert.deepEqual(await tagged(bo), []);
   await ana.api('put', `/tasks/${task._id}`, { description: 'Edited' }).expect(200);
   assert.deepEqual(await seen(ana), []);
   assert.equal((await told()).length, 0);
