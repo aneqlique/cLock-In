@@ -6,6 +6,7 @@ import { shortCount } from '../count';
 import { findCategory, READY_MADE } from '../categories';
 import { cropRect, dragLimit, UNTOUCHED } from '../crop';
 import { dateKey, formatDuration, formatRange, parseDateKey } from '../dates';
+import { weekInsights } from '../insights';
 import { withNames } from '../people';
 import { planReminders, taskAlerts } from '../reminders';
 import { hasEnded, occursOn, repeatLabel, seriesOverlaps } from '../series';
@@ -123,6 +124,26 @@ test('missed tasks are unfinished ones from the two weeks before today, newest f
   expect(ids(19, 12)).toEqual(['old']);
   expect(ids(20, 0)).toEqual(['yesterday']); // the late one is still going
   expect(ids(20, 12)).toEqual(['late', 'yesterday']);
+});
+
+test('a week counts finished tasks by day and category', () => {
+  const done = (extra: Partial<Task>) => task({ status: 'completed', ...extra });
+  const list = [
+    done({ date: '2026-01-04', timeRange: '23:00-01:00' }), // the Sunday before, into Monday
+    done({ date: '2026-01-12' }),
+    done({ date: '2026-01-12', category: 'work', timeRange: '10:00-13:00' }),
+    done({ date: '2026-01-14', category: 'work', timeRange: '22:00-00:30' }),
+    task({ date: '2026-01-13' }),
+    done({ date: '2026-01-05' }),
+    done({ date: '2026-01-10' }),
+  ];
+  const now = new Date(2026, 0, 14, 12); // a Wednesday
+  const week = weekInsights(list, now, now);
+  expect(week).toMatchObject({ minutes: 390, done: 3, planned: 4, before: 60 });
+  expect(week.days.map((d) => d.minutes)).toEqual([240, 0, 150, 0, 0, 0, 0]);
+  expect(week.categories).toEqual([{ key: 'work', minutes: 330, done: 2 }, { key: 'self', minutes: 60, done: 1 }]);
+  // A finished week is compared with all of the one before
+  expect(weekInsights(list, new Date(2026, 0, 7), now)).toMatchObject({ minutes: 120, before: 120 });
 });
 
 test('place names leave out street addresses', () => {

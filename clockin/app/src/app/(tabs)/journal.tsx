@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { errorMessage } from '@/api';
@@ -20,6 +21,7 @@ import { space } from '@/theme/tokens';
 
 /** The Journal tab: finished tasks, by the day they were finished. */
 export default function JournalScreen() {
+  const router = useRouter();
   const now = useNow();
   const { data, error, isPending, refetch } = useTasks();
   const { byKey } = useCategories();
@@ -69,6 +71,7 @@ export default function JournalScreen() {
         header={
           <HeaderPanel
             title="Journal"
+            left={<CircleButton icon="insights" label="Your week" onPress={() => router.push('/insights')} />}
             right={
               <CircleButton
                 icon={monthView ? 'view-week' : 'calendar-month'}

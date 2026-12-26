@@ -71,6 +71,7 @@ function Navigator() {
           <Stack.Screen name="settings" />
           <Stack.Screen name="categories" />
           <Stack.Screen name="missed" />
+          <Stack.Screen name="insights" />
           <Stack.Screen name="post/[id]" />
           <Stack.Screen name="people" />
           <Stack.Screen name="messages" />
