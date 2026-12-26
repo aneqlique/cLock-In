@@ -40,6 +40,26 @@ const signUp = async (username) => {
 const newTask = { taskTitle: 'Read', category: 'self', timeRange: '09:00-10:00' };
 const makeTask = async (user) => (await user.api('post', '/tasks', newTask).expect(201)).body;
 
+test('a task can move to another day and leaves its repeat behind', async () => {
+  const ana = await signUp('ana');
+  const bo = await signUp('bo');
+  await ana.api('post', '/series', { taskTitle: 'Read', category: 'self', timeRange: '09:00-10:00', days: [1, 2, 3, 4, 5], startDate: '2026-01-05', endDate: null }).expect(201);
+  const on = async (date) => (await ana.api('get', `/tasks?date=${date}`).expect(200)).body.tasks;
+  const [monday] = await on('2026-01-05');
+  await on('2026-01-06');
+
+  // Saving with the same day changes nothing about the repeat
+  const same = await ana.api('put', `/tasks/${monday._id}`, { date: '2026-01-05' }).expect(200);
+  assert.ok(same.body.series);
+  const moved = await ana.api('put', `/tasks/${monday._id}`, { date: '2026-01-06', timeRange: '14:00-15:00' }).expect(200);
+  assert.equal(moved.body.date, '2026-01-06');
+  assert.equal(moved.body.series, undefined);
+  assert.equal((await on('2026-01-06')).length, 2); // next to that day's own one
+
+  await ana.api('put', `/tasks/${monday._id}`, { date: 'tomorrow' }).expect(400);
+  await bo.api('put', `/tasks/${monday._id}`, { date: '2026-01-07' }).expect(404);
+});
+
 test('sign up and /me never expose the password, and ignore unknown fields', async () => {
   const ana = await signUp('ana');
   assert.equal(ana.created.password, undefined);
