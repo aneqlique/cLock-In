@@ -54,7 +54,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 ### 🕒 The 24-hour Clock
 - **Visual day planner.** Every task is a colored arc on a 24-hour dial, marked with its category icon.
 - **A clock with a face.** The cLock-In creature lives in the middle of the dial, and the hands on its nose show the real time. It takes the color of what you're doing now; between tasks it's beige by day, deeper in the evening, dark at night, and pale olive when everything is done. Or give it one color for good in Settings. Prefer it plain? Switch to the **classic** dial.
-- **"Right now" card.** Shows the current task, the time left, a **Mark done** button and a camera button to **add photos while you're at it**, or your free time and what's next.
+- **"Right now" card.** In the same color as the clock. Shows the current task, the time left, a **Mark done** button and a camera button to **add photos while you're at it**, or your free time and what's next.
 - **"Did you finish this?"** When a task's time is over and it isn't marked done, the app asks, and a notification can too. Marking a task done before it starts asks first.
 - **From earlier days.** Tasks you left unfinished in the last two weeks wait below today's list. Mark one done on the day it was planned for, move it to a free time today, or let it go.
 - **Tap an arc to edit it.** The dial and the task list stay in sync.
@@ -65,7 +65,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
   - Hide finished tasks to clear the dial, and show them again from the list.
 - **Auto-reset at midnight.** Tasks belong to their own day and leave the clock automatically at midnight. Overnight tasks stay until they end.
 - **Repeating tasks.** Repeat every day, on weekdays or on any days you pick, with an optional end date. Each day keeps its own status, photos and journal entry. Edit or delete just one day, or this and future days.
-- **Steps.** If you turn it on, iPhones show today's steps on the Clock, and each day's in the Journal and Your week. The count stays on your phone.
+- **Steps.** If you turn it on, iPhones show today's steps under the clock, and each day's in the Journal and Your week. The count stays on your phone.
 - **Overlap protection.** New tasks can't double-book a time slot, and repeating tasks can't clash with each other.
 
 ### Tasks
@@ -105,7 +105,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Comments**, in a sheet that opens over the feed.
 
 ### Moments
-- **Show friends what you're doing right now.** Tap send on the "Right now" card, take the photo and send it, with a short note if you like. The photo is also kept in the task's journal entry.
+- **Show friends what you're doing right now.** Tap send on the "Right now" card and take the photo. It goes out after 5 seconds, so there's time to undo it. Hold the button instead to add a short note or pick a photo from your library. The photo is also kept in the task's journal entry.
 - Only **friends** see moments, for 7 days, in a row on top of the Feed. There's no daily limit.
 - Swipe left or right through a friend's moments, then on to the next friend's.
 - **Streaks** count the days in a row on which you and a friend both shared one.
@@ -118,7 +118,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 
 ### Pictures for your story
 - Turn a finished task, a post or **your whole day** into a picture, with your photo, your character and the clock.
-- Four templates: a **Card**, a dotted **List**, words along the **Side**, or the time in **Big** numbers. Your character can be shown or left out.
+- Seven templates: a **Card**, a dotted **List**, words along the **Side**, the time in **Big** numbers, and three built around the 24-hour clock: small **Clocks** beside each task, words along the **Edge** of a big dial, or the time inside a **Ring**. Your character can be shown or left out.
 - **Story** (1080 × 1920) or a see-through **sticker**, in five colors.
 - **Save** it to your phone's photos, or **share** it to Instagram or any other app.
 - Your day only shows icons and colors, never the names of your tasks.
@@ -157,6 +157,14 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Cute or classic clock**, saved on your phone.
 - Notification preferences and ringtone.
 - Stays signed in between launches, with the session kept in the phone's secure storage.
+
+### Safety and your data
+- **Report** a post, comment, moment, message or account. The person who runs the server reads reports with `npm run reports`, and can take things down or suspend an account.
+- **Forgot your password?** Get a code by email and choose a new one. You're logged out everywhere else.
+- **Delete your account** in Settings, with everything in it, after entering your password.
+- **Privacy and rules** in plain words, in Settings and before signing up, and a **Send feedback** button.
+- If the app crashes, it tells the server what went wrong, without saying whose phone it was. No outside service is involved.
+- Limits on sign-ups, uploads, reports and requests, and an optional **invite code** for new accounts.
 
 ### Design
 - Big rounded panels, circle buttons and soft paper grain, on a calm **white / beige / black** palette, with brown, dark green and olive as the only colors.
@@ -213,6 +221,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 | File uploads | `multer` (memory storage, 5 MB / image, max 10) |
 | Image hosting | Cloudinary |
 | Rate limiting | `express-rate-limit` |
+| Email | `nodemailer` (codes for forgotten passwords) |
 | Config | `dotenv` |
 | Tests | `node:test`, `supertest`, `mongodb-memory-server` |
 | Dev tooling | `nodemon` |
@@ -247,6 +256,8 @@ A world where everyday routines feel **intentional and shareable**: where a stud
   - **Series:** the rule behind a repeating task: its days, start and end dates, and skipped days.
   - **Notification:** what someone did, to which post or moment, and whether it was read. Removed after 60 days.
   - **Message:** one message between two friends: text, a post or both.
+  - **Report** and **Feedback:** what people flagged or wrote to us, and errors from the app.
+  - **PasswordReset:** a scrambled code that works for 15 minutes.
   - **Follow** and **Block:** who follows, asked to follow or blocked whom.
   - **Post:** a public copy of a shared task, plus likes and comments.
 - **Sharing:** setting a task as public creates or updates its Post, including a snapshot of the category's name, color and icon so every viewer sees it correctly.
@@ -277,6 +288,20 @@ npm run dev               # nodemon; or `npm start`
 You should see `Server running on port 8000` and `MongoDB connected (Atlas)`.
 
 > **macOS tip:** port 5000 is taken by the AirPlay Receiver. Use `PORT=8000`.
+
+Optional settings in `.env`:
+
+| Setting | What it does |
+|---|---|
+| `INVITE_CODE` | Only people with this code can sign up |
+| `SMTP_URL`, `MAIL_FROM` | Your email service, for forgotten passwords |
+| `TRUST_PROXY` | Set to `1` on most hosts, so limits count each person instead of everyone together |
+
+Looking after it:
+```bash
+npm run backup            # saves the database to backups/, and keeps the newest 8
+npm run reports           # what people reported or wrote, and errors from the app
+```
 
 ### 3. Run the mobile app
 In a second terminal:
@@ -319,8 +344,10 @@ cd clockin/app && npm test && npm run typecheck    # date, repeat and reminder r
 - [x] Tagging friends, and a share button on posts
 - [x] Pictures for Instagram stories, and saving them to the phone
 - [x] Clock colors, a photo editor, steps, and logging late tasks
+- [x] Reports, password reset, account deletion, a privacy page and invite codes
 
 ### Next
+- [ ] A beta test, with the backend online
 - [ ] Push notifications for likes and comments
 - [ ] Release signing for app-store builds
 
