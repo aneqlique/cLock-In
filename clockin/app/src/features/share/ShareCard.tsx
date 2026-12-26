@@ -1,35 +1,24 @@
-import { useRef, type ReactNode, type Ref } from 'react';
+import { useRef, type Ref } from 'react';
 import { Image, View, type ViewInstance } from 'react-native';
 import type Svg from 'react-native-svg';
-import { Icon } from '@/components/buttons';
-import { Creature } from '@/components/Creature';
 import { Grain } from '@/components/Panel';
-import { Text } from '@/components/Text';
 import { PICTURES, RATIO } from '@/features/character/pictures';
 import { ClockFace } from '@/features/clock/Dial';
-import { categoryIcon } from '@/lib/categories';
 import { outfitFor, type Outfit } from '@/lib/character';
 import type { CharacterKind } from '@/lib/types';
-import { palette, tintOn } from '@/theme/tokens';
+import { tintOn } from '@/theme/tokens';
+import { KindBadge, Label, STORY, Wordmark, type Backdrop, type Template } from './base';
 import type { CardInfo } from './cards';
+import { Lines } from './Lines';
 
-/** Drawn at this size, saved three times as big: 1080 × 1920. */
-export const STORY = { width: 360, height: 640 };
 const WIDTH = 304;
 const MAX_ITEMS = 4;
 
-/** `panel` holds the text on top of `fill`. */
-export type Backdrop = { name: string; fill: string; ink: string; panel: string; dark: boolean };
-export const BACKDROPS: Backdrop[] = [
-  { name: 'Beige', fill: palette.cream, ink: palette.ink, panel: '#FBFAF8', dark: false },
-  { name: 'Brown', fill: '#432B1D', ink: palette.cream, panel: '#5A4031', dark: true },
-  { name: 'Dark green', fill: '#354024', ink: palette.cream, panel: '#4A5638', dark: true },
-  { name: 'Olive', fill: '#889063', ink: palette.ink, panel: '#D3D7BD', dark: false },
-  { name: 'Black', fill: palette.black, ink: palette.cream, panel: '#2A2B2E', dark: true },
-];
-
 type Props = {
   card: CardInfo;
+  template: Template;
+  /** Shows your 3D character */
+  withCharacter: boolean;
   /** A full story, or just the card on nothing */
   sticker: boolean;
   backdrop: Backdrop;
@@ -41,12 +30,16 @@ type Props = {
 };
 
 /** The picture itself. It looks the same in light and dark mode and at any text size. */
-export function ShareCard({ card, sticker, backdrop, photo, kind, onPhotoLoad, onPhotoError, ref }: Props) {
+export function ShareCard({ card, template, withCharacter, sticker, backdrop, photo, kind, onPhotoLoad, onPhotoError, ref }: Props) {
   const { fill, ink } = backdrop;
   const clock = useRef<Svg>(null);
   const outfit: Outfit = card.kind === 'day' ? (card.tasks.length && card.tasks.every((t) => t.done) ? 'party' : 'free') : outfitFor(card.items[0].category.key);
   // React Native's own Image: the one that can be drawn into a picture on Android
   const character = (width: number) => <Image source={PICTURES[kind][outfit].still} style={{ width, height: width * RATIO }} resizeMode="contain" />;
+
+  if (template !== 'card') {
+    return <Lines {...{ card, template, sticker, backdrop, photo, onPhotoLoad, onPhotoError, ref }} character={withCharacter ? character : undefined} />;
+  }
 
   // More tasks need more room below the photo
   const count = card.kind === 'tasks' ? card.items.length : 0;
@@ -56,7 +49,7 @@ export function ShareCard({ card, sticker, backdrop, photo, kind, onPhotoLoad, o
     card.kind === 'day' ? (
       <View>
         <ClockFace ref={clock} size={WIDTH} tasks={card.tasks} />
-        <View style={{ position: 'absolute', right: -24, bottom: -14 }}>{character(64)}</View>
+        {withCharacter && <View style={{ position: 'absolute', right: -24, bottom: -14 }}>{character(64)}</View>}
       </View>
     ) : photo ? (
       <View>
@@ -67,10 +60,12 @@ export function ShareCard({ card, sticker, backdrop, photo, kind, onPhotoLoad, o
           onError={onPhotoError}
           style={{ width: WIDTH, height: photoHeight, borderRadius: 36, backgroundColor: backdrop.panel }}
         />
-        <View style={{ position: 'absolute', right: -14, bottom: -14 }}>{character(96)}</View>
+        {withCharacter && <View style={{ position: 'absolute', right: -14, bottom: -14 }}>{character(96)}</View>}
       </View>
-    ) : (
+    ) : withCharacter ? (
       character(sticker ? 170 : 236)
+    ) : (
+      <KindBadge category={card.items[0].category} size={sticker ? 110 : 150} dark={backdrop.dark} />
     );
 
   const body = (
@@ -93,9 +88,8 @@ export function ShareCard({ card, sticker, backdrop, photo, kind, onPhotoLoad, o
     <View ref={ref} collapsable={false} style={{ ...STORY, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: fill }}>
       <Grain opacity={0.6} />
       <View style={{ marginBottom: 44 }}>{body}</View>
-      <View style={{ position: 'absolute', bottom: 28, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Creature width={26} color={ink} handColor={fill} />
-        <Label variant="subtitle" color={ink}>cLock-In</Label>
+      <View style={{ position: 'absolute', bottom: 28 }}>
+        <Wordmark ink={ink} hands={fill} />
       </View>
     </View>
   );
@@ -110,13 +104,10 @@ function TaskText({ card, backdrop }: { card: Extract<CardInfo, { kind: 'tasks' 
     <>
       {!!card.caption && <Label variant="subtitle" color={ink} numberOfLines={2}>{card.caption}</Label>}
       {shown.map(({ title, category }, i) => {
-        const tint = tintOn(dark, category.color);
         const size = single ? 46 : 30;
         return (
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: tint.fill }}>
-              <Icon name={categoryIcon(category.icon)} size={size * 0.48} color={tint.on} />
-            </View>
+            <KindBadge category={category} size={size} dark={dark} />
             <View style={{ flex: 1 }}>
               <Label variant={single ? 'title' : 'bodyStrong'} color={ink} numberOfLines={single ? 2 : 1}>{title}</Label>
             </View>
@@ -146,6 +137,3 @@ function DayText({ card, backdrop }: { card: Extract<CardInfo, { kind: 'day' }>;
     </>
   );
 }
-
-/** Text that ignores the phone's text size, so every picture fits. */
-const Label = (props: { children: ReactNode } & Parameters<typeof Text>[0]) => <Text allowFontScaling={false} {...props} />;

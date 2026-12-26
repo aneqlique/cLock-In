@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { errorMessage } from '@/api';
-import { Button, ChipRow, CircleButton, Icon, Segmented } from '@/components/buttons';
+import { Button, Chip, ChipRow, CircleButton, Icon, Segmented } from '@/components/buttons';
 import { toast } from '@/components/feedback';
+import { Row, Toggle } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { Photo } from '@/components/photos/Photo';
 import { Sheet } from '@/components/Sheet';
@@ -10,9 +11,10 @@ import { Tap } from '@/components/Tap';
 import { useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
+import { BACKDROPS, STORY, TEMPLATES, type Template } from './base';
 import type { CardInfo } from './cards';
 import { canOpenStories, makePicture, openStories, savePicture, shareAnywhere } from './send';
-import { BACKDROPS, ShareCard, STORY } from './ShareCard';
+import { ShareCard } from './ShareCard';
 
 type Action = 'share' | 'save' | 'story';
 
@@ -27,6 +29,8 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
   const { character = 'boy' } = useUser();
   const photos = card.kind === 'tasks' ? card.photos : [];
   const [shape, setShape] = useState<'story' | 'sticker'>('story');
+  const [template, setTemplate] = useState<Template>('card');
+  const [withCharacter, setWithCharacter] = useState(true);
   const [backdrop, setBackdrop] = useState(BACKDROPS[0]);
   const [photo, setPhoto] = useState<string | null>(photos[0] ?? null);
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -34,7 +38,11 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
   const [stories, setStories] = useState(false);
   const picture = useRef<ViewInstance>(null);
   const sticker = shape === 'sticker';
-  const ready = !photo || loaded === photo;
+  // Only words, in the picked color: a photo would be behind them, and the preview needs a color they show up on
+  const bare = sticker && template !== 'card';
+  const behind = bare ? (backdrop.dark ? '#F4F1EA' : '#2A2B2E') : backdrop.fill;
+  const shownPhoto = bare ? null : photo;
+  const ready = !shownPhoto || loaded === shownPhoto;
 
   useEffect(() => {
     void canOpenStories().then(setStories);
@@ -45,7 +53,7 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
     try {
       const uri = await makePicture(picture, sticker);
       if (action === 'share') await shareAnywhere(uri, sticker);
-      else if (action === 'story') await openStories(uri, sticker, backdrop);
+      else if (action === 'story') await openStories(uri, sticker, { ...backdrop, fill: behind });
       else if (await savePicture(uri)) toast('Saved to your photos');
       else toast("cLock-In isn't allowed to add photos.", { label: 'Settings', onPress: () => void Linking.openSettings() });
     } catch (e) {
@@ -55,7 +63,7 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
     }
   };
 
-  const scale = Math.min(0.75, (height * 0.46) / STORY.height);
+  const scale = Math.min(0.75, (height * 0.38) / STORY.height);
   const disabled = !ready || !!busy;
   return (
     <Sheet
@@ -78,13 +86,15 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
         accessibilityLabel={`Preview of your ${shape}`}
         style={{ height: STORY.height * scale, alignItems: 'center', justifyContent: 'center', marginVertical: space.sm }}
       >
-        <View pointerEvents="none" style={{ borderRadius: sticker ? 0 : 36, overflow: sticker ? 'visible' : 'hidden', transform: [{ scale }] }}>
+        <View pointerEvents="none" style={{ borderRadius: sticker && !bare ? 0 : 36, overflow: sticker && !bare ? 'visible' : 'hidden', backgroundColor: bare ? behind : undefined, transform: [{ scale }] }}>
           <ShareCard
             ref={picture}
             card={card}
+            template={template}
+            withCharacter={withCharacter}
             sticker={sticker}
             backdrop={backdrop}
-            photo={photo}
+            photo={shownPhoto}
             kind={character}
             onPhotoLoad={() => setLoaded(photo)}
             onPhotoError={() => {
@@ -96,6 +106,9 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
       </View>
       <Panel style={{ gap: space.md }}>
         <Segmented value={shape} onChange={setShape} options={[{ value: 'story', label: 'Story' }, { value: 'sticker', label: 'Sticker' }]} />
+        <ChipRow>
+          {TEMPLATES.map((t) => <Chip key={t.key} label={t.label} icon={t.icon} tone="accent" selected={t.key === template} onPress={() => setTemplate(t.key)} />)}
+        </ChipRow>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.md }}>
           {BACKDROPS.map((b) => (
             <Tap
@@ -110,7 +123,8 @@ function Maker({ card, onClose }: { card: CardInfo; onClose: () => void }) {
             </Tap>
           ))}
         </View>
-        {photos.length > 0 && (
+        <Row icon="face" title="Show my character" right={<Toggle label="Show my character" value={withCharacter} onChange={setWithCharacter} />} />
+        {photos.length > 0 && !bare && (
           <ChipRow>
             {photos.map((uri, i) => (
               <Tap

@@ -3,7 +3,7 @@ import { Linking, PixelRatio, Platform, type ViewInstance } from 'react-native';
 import Share, { Social } from 'react-native-share';
 import { captureRef } from 'react-native-view-shot';
 import type { RefObject } from 'react';
-import { STORY, type Backdrop } from './ShareCard';
+import { STORY, type Backdrop } from './base';
 
 /** Free from developers.facebook.com. Without it, Instagram is still in the phone's own share list. */
 const META_APP_ID = process.env.EXPO_PUBLIC_META_APP_ID;
@@ -31,7 +31,10 @@ export const openStories = (uri: string, sticker: boolean, { fill }: Backdrop) =
   Share.shareSingle({
     social: Social.InstagramStories,
     appId: META_APP_ID ?? '',
-    ...(sticker ? { stickerImage: uri, backgroundTopColor: fill, backgroundBottomColor: fill } : { backgroundImage: uri }),
+    ...(sticker ? { stickerImage: uri } : { backgroundImage: uri }),
+    // Behind a sticker, and around a story on a taller screen. The library's own default is purple.
+    backgroundTopColor: fill,
+    backgroundBottomColor: fill,
   });
 
 /** Adds the picture to the phone's photos. False when that isn't allowed. */
