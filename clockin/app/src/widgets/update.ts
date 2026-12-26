@@ -11,7 +11,8 @@ import type { ClockTask } from '@/lib/tasks';
 import type { Category, CharacterKind, MomentPerson } from '@/lib/types';
 import CharacterWidget from './CharacterWidget';
 import ClockWidget from './ClockWidget';
-import { characterTimeline, clockTimeline, friendLooks, inOrder, latestMoment, shortLabel, NO_CHARACTER, NO_CLOCK, NO_MOMENT, NO_TODO, todoTimeline, type Buddy, type ClockFaces, type Entry } from './data';
+import { characterTimeline, clockTimeline, digitalTimeline, friendLooks, inOrder, latestMoment, shortLabel, NO_CHARACTER, NO_CLOCK, NO_DIGITAL, NO_MOMENT, NO_TODO, todoTimeline, type Buddy, type ClockFaces, type Entry } from './data';
+import DigitalWidget from './DigitalWidget';
 import MomentWidget from './MomentWidget';
 import TodoWidget from './TodoWidget';
 
@@ -29,6 +30,9 @@ function keepOnly(prefix: string, names: string[]) {
 }
 
 export const updateTodo = (tasks: ClockTask[], use24h: boolean) => show(TodoWidget, todoTimeline(tasks, new Date(), use24h));
+
+/** Android's own version of this widget also keeps the whole timeline. */
+export const updateDigital = (tasks: ClockTask[], use24h: boolean) => DigitalWidget.updateTimeline(digitalTimeline(tasks, new Date(), use24h));
 
 /** Takes PNGs of the clock faces: with today's tasks, and without any for after midnight. */
 export function updateClock(today: ClockFaces, empty: ClockFaces) {
@@ -132,6 +136,7 @@ export function clearWidgets() {
   try {
     TodoWidget.updateSnapshot(NO_TODO);
     ClockWidget.updateSnapshot(NO_CLOCK);
+    DigitalWidget.updateTimeline([{ date: new Date(), props: NO_DIGITAL }]);
     MomentWidget.updateSnapshot(NO_MOMENT);
     CharacterWidget.updateSnapshot(NO_CHARACTER);
     keepOnly('', []);

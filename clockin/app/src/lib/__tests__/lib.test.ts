@@ -1,6 +1,7 @@
+import { cardFromDay, factsOf, headline, type CardInfo } from '@/features/share/cards';
 import { placeNames } from '@/features/social/places';
 import { partStart, toSongs } from '@/features/social/songs';
-import { characterTimeline, clockTimeline, friendLooks, inOrder, latestMoment, todoTimeline } from '@/widgets/data';
+import { characterTimeline, clockTimeline, counterAt, digitalTimeline, friendLooks, inOrder, latestMoment, todoTimeline } from '@/widgets/data';
 import { lookOf, outfitFor } from '../character';
 import { shortCount } from '../count';
 import { findCategory, READY_MADE } from '../categories';
@@ -8,6 +9,7 @@ import { cropRect, dragLimit, UNTOUCHED } from '../crop';
 import { dateKey, formatDuration, formatRange, parseDateKey } from '../dates';
 import { weekInsights } from '../insights';
 import { withNames } from '../people';
+import { arrange } from '../photoOrder';
 import { planReminders, taskAlerts } from '../reminders';
 import { hasEnded, occursOn, repeatLabel, seriesOverlaps } from '../series';
 import { coversMinute, findOverlap, isOnClock, missedTasks, overdueTasks, toClockTask } from '../tasks';
@@ -185,6 +187,45 @@ test('the clock widget moves its hand for a day and drops old tasks at midnight'
   expect(list[list.length - 1].props.minute).toBe(-1);
 });
 
+test('the digital clock reads as the time of day while it counts up', () => {
+  // What iOS shows: hours only once there are any
+  const reads = (from: Date, now: Date, use24h: boolean) => {
+    const { zero, before, after } = counterAt(from, use24h);
+    const s = Math.floor((now.getTime() - zero) / 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const h = Math.floor(s / 3600);
+    const m = Math.floor(s / 60) % 60;
+    return `${before}${h ? `${h}:${pad(m)}` : m}:${pad(s % 60)}${after}`;
+  };
+  const start = new Date(2026, 0, 5, 22, 40, 7);
+  for (const use24h of [true, false]) {
+    const list = digitalTimeline([], start, use24h);
+    for (let minute = 0; minute < 2 * 1440; minute += 7) {
+      const now = new Date(2026, 0, 5, 22, 41 + minute, 5);
+      const entry = list.filter((e) => e.date <= now).at(-1)!;
+      const h = now.getHours();
+      const time = `:${String(now.getMinutes()).padStart(2, '0')}:05`;
+      expect(reads(entry.date, now, use24h)).toBe(use24h ? `${String(h).padStart(2, '0')}${time}` : `${h % 12 || 12}${time}${h < 12 ? 'AM' : 'PM'}`);
+      expect(entry.props).toMatchObject(counterAt(entry.date, use24h));
+    }
+    expect(list.at(-1)).toEqual({ date: new Date(2026, 0, 19), props: expect.objectContaining({ zero: 0 }) });
+  }
+});
+
+test('the digital clock lists the current task, then next, missed and done ones', () => {
+  const tasks = [
+    task({ _id: 'a', taskTitle: 'Missed', timeRange: '06:00-07:00' }),
+    task({ _id: 'b', taskTitle: 'Done', timeRange: '07:00-08:00', status: 'completed' }),
+    task({ _id: 'c', taskTitle: 'Now', timeRange: '09:00-10:00' }),
+    task({ _id: 'd', taskTitle: 'Later', timeRange: '12:00-13:00' }),
+  ];
+  const list = digitalTimeline(tasks, new Date(2026, 0, 5, 9, 30), true);
+  expect(list[0].props).toMatchObject({ done: 1, total: 4, from: new Date(2026, 0, 5, 9).getTime(), to: new Date(2026, 0, 5, 10).getTime() });
+  expect(list[0].props.items.map((t) => t.title)).toEqual(['Now', 'Later', 'Missed', 'Done']);
+  const ten = list.find((e) => e.date.getTime() === new Date(2026, 0, 5, 10).getTime())!;
+  expect(ten.props.items.map((t) => [t.title, t.now])).toEqual([['Later', false], ['Missed', false], ['Now', false], ['Done', false]]);
+});
+
 test('the moment widget shows the newest one from a friend', () => {
   const person = (_id: string, createdAt?: string) =>
     ({ user: { _id, username: _id }, streak: 0, moments: createdAt ? [{ _id: `m-${_id}`, createdAt }] : [] }) as never;
@@ -257,4 +298,23 @@ test('the character widget shows busy friends first, and only those who share', 
   expect(friendLooks(people, 'me').map((f) => [f.name, f.look.label])).toEqual([['di', 'Working'], ['bo', 'Free time']]);
   expect(inOrder('me', ['a', 'b', 'c'])).toEqual(['me', 'a', 'b', 'c']);
   expect(inOrder('me', ['a', 'b', 'c', 'd'])).toEqual(['a', 'b', 'c', 'd', 'me']);
+});
+
+test('photos keep their chosen order, and new ones go last', () => {
+  expect(arrange(['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
+  expect(arrange(['a', 'b', 'c', 'd'], ['c', 'gone', 'a'])).toEqual(['c', 'a', 'b', 'd']);
+});
+
+test('pictures say what, how long and when', () => {
+  const category = findCategory([], 'self');
+  const items = [30, 45, 60, 15, 90].map((minutes, i) => ({ title: `T${i}`, category, minutes }));
+  const card: CardInfo = { kind: 'tasks', items, when: 'Sat', day: 'Sat', place: 'Cebu', photos: [] };
+  expect(factsOf(card)).toEqual([
+    [['T0', '30m'], ['T1', '45m'], ['T2', '1h'], ['2 more', '1h 45m']],
+    [['Total', '4h'], ['Place', 'Cebu']],
+    [['Day', 'Sat']],
+  ]);
+  expect(headline(card).big).toBe('4h');
+  const day = cardFromDay([task({ taskTitle: 'Secret' })!], new Date(2026, 0, 5));
+  expect(JSON.stringify([factsOf(day), headline(day)])).not.toContain('Secret');
 });

@@ -66,6 +66,11 @@
             "android": { "targetCellWidth": 2, "targetCellHeight": 2, "minWidth": 110, "initialLayout": "./src/widgets/ClockWidget.android.tsx" }
           },
           {
+            "name": "DigitalWidget", "displayName": "Digital clock and tasks", "description": "The time, with what you're doing now and what's next.",
+            "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge"], "initialLayout": "./src/widgets/DigitalWidget.tsx" },
+            "android": null
+          },
+          {
             "name": "MomentWidget", "displayName": "Moments", "description": "The latest moment from a friend.",
             "ios": { "supportedFamilies": ["systemSmall", "systemLarge"], "contentMarginsDisabled": true, "initialLayout": "./src/widgets/MomentWidget.tsx" },
             "android": { "targetCellWidth": 2, "targetCellHeight": 2, "minWidth": 110, "initialLayout": "./src/widgets/MomentWidget.android.tsx" }

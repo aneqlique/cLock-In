@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="14dp" android:height="14dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:pathData="M12,1.5a10.5,10.5 0,1 0,0 21a10.5,10.5 0,1 0,0 -21z" android:fillColor="@color/digital_clock_quiet" />
+  <path android:pathData="M7.2,12.4l3.2,3.2l6.4,-6.8" android:strokeColor="@color/digital_clock_paper" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

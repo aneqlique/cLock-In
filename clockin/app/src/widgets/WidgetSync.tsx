@@ -8,7 +8,7 @@ import { isOnClock } from '@/lib/tasks';
 import { useCategories, useClockTasks, useNow } from '@/state/data';
 import { useUse24h, useUser } from '@/state/session';
 import { startWidgetRefresh } from './background';
-import { updateCharacter, updateClock, updateMoment, updateTodo } from './update';
+import { updateCharacter, updateClock, updateDigital, updateMoment, updateTodo } from './update';
 
 // Widgets have little memory, so the pictures are 640 pixels wide on every screen
 const PIXELS = 640;
@@ -54,6 +54,7 @@ export function WidgetSync() {
     const timer = setTimeout(async () => {
       try {
         updateTodo(clockTasks, use24h);
+        updateDigital(clockTasks, use24h);
         const [today, later, todayTinted, laterTinted] = await Promise.all([
           toPng(face.current), toPng(empty.current), TINTS ? toPng(tinted.current) : '', TINTS ? toPng(tintedEmpty.current) : '',
         ]);
