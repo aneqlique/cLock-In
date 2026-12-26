@@ -3,6 +3,7 @@ import { PixelRatio, Platform, View } from 'react-native';
 import Svg from 'react-native-svg';
 import { ClockFace } from '@/features/clock/Dial';
 import { useMoments } from '@/features/moments/moments';
+import { formatClock } from '@/lib/dates';
 import { isOnClock } from '@/lib/tasks';
 import { useCategories, useClockTasks, useNow } from '@/state/data';
 import { useUse24h, useUser } from '@/state/session';
@@ -26,7 +27,7 @@ const report = (e: unknown) => {
 /** Keeps the home screen widgets in step with the app. Draws the clock faces out of sight. */
 export function WidgetSync() {
   const { data, clockTasks } = useClockTasks();
-  const { data: people } = useMoments();
+  const { data: people, dataUpdatedAt } = useMoments();
   const { _id: me, character } = useUser();
   const use24h = useUse24h();
   const { byKey } = useCategories();
@@ -37,6 +38,12 @@ export function WidgetSync() {
   const empty = useRef<Svg>(null);
   const tinted = useRef<Svg>(null);
   const tintedEmpty = useRef<Svg>(null);
+
+  // Read when the widget updates, so checking friends every minute doesn't redraw it every minute
+  const checked = useRef(dataUpdatedAt);
+  useEffect(() => {
+    checked.current = dataUpdatedAt;
+  }, [dataUpdatedAt]);
 
   useEffect(() => void startWidgetRefresh(), []);
 
@@ -63,9 +70,10 @@ export function WidgetSync() {
 
   useEffect(() => {
     if (!data) return;
-    const timer = setTimeout(() => void updateCharacter(clockTasks, byKey, character).catch(report), 800);
+    const friends = people && { people, me, when: formatClock(new Date(checked.current), use24h) };
+    const timer = setTimeout(() => void updateCharacter(clockTasks, byKey, character, friends).catch(report), 800);
     return () => clearTimeout(timer);
-  }, [data, clockTasks, byKey, halfHour, character]);
+  }, [data, clockTasks, byKey, halfHour, character, people, me, use24h]);
 
   useEffect(() => {
     if (people) updateMoment(people, me, use24h).catch(report);

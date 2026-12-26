@@ -12,9 +12,12 @@ export type ClockFaces = { face: string; tinted: string };
 export type ClockProps = ClockFaces & { minute: number };
 export type MomentProps = { id: string; image: string; name: string; note: string; task: string; when: string };
 
-export type CharacterProps = { image: string; label: string };
+/** Someone on the character widget. An empty `name` is you. */
+export type Buddy = { name: string; label: string; image: string; link: string };
+/** `page` goes up with each tap on the arrow. `when` is the time the friends were last checked. */
+export type CharacterProps = { people: Buddy[]; page: number; when: string };
 
-export const NO_CHARACTER: CharacterProps = { image: '', label: '' };
+export const NO_CHARACTER: CharacterProps = { people: [], page: 0, when: '' };
 export const NO_TODO: TodoProps = { day: '', items: [], done: 0, total: 0 };
 export const NO_CLOCK: ClockProps = { face: '', tinted: '', minute: -1 };
 export const NO_MOMENT: MomentProps = { id: '', image: '', name: '', note: '', task: '', when: '' };
@@ -75,6 +78,25 @@ export function characterTimeline(tasks: ClockTask[], now: Date, byKey: (key: st
     .map((date) => ({ date, props: lookOf(statusAt(tasks, date, byKey, kind)) }));
   return entries.filter(({ props }, i) => i === 0 || props.label !== entries[i - 1].props.label || props.outfit !== entries[i - 1].props.outfit);
 }
+
+const MAX_FRIENDS = 17; // with you, two full pages of the large size
+/** From this many friends on, they come before you and the small size becomes a grid. */
+const GRID_FROM = 4;
+
+/** Friends who share what they're up to, the busy ones first. */
+export function friendLooks(people: MomentPerson[], me: string) {
+  const friends = people.flatMap(({ user, status }) =>
+    status && user._id !== me ? [{ id: user._id, name: user.firstName || user.username, busy: !!status.category, look: lookOf(status) }] : []
+  );
+  return [...friends.filter((f) => f.busy), ...friends.filter((f) => !f.busy)].slice(0, MAX_FRIENDS);
+}
+
+const SHORTER: Record<string, string> = { 'Cooking and eating': 'Eating', 'Taking care of me': 'Self-care', 'All done for today': 'All done' };
+/** Labels that fit under a small picture. */
+export const shortLabel = (label: string) => SHORTER[label] ?? label;
+
+/** With a few friends you come first. With enough for a grid, you're after them. */
+export const inOrder = <T>(you: T, friends: T[]): T[] => (friends.length >= GRID_FROM ? [...friends, you] : [you, ...friends]);
 
 /** The newest moment from a friend, not counting your own. */
 export function latestMoment(people: MomentPerson[], me: string) {

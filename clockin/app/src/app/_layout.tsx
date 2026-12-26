@@ -19,6 +19,9 @@ import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 SplashScreen.preventAutoHideAsync();
 
+/** Opening a profile from a widget still leaves the tabs to go back to. */
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   const [queries] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15000 } } })

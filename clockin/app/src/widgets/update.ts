@@ -11,7 +11,7 @@ import type { ClockTask } from '@/lib/tasks';
 import type { Category, CharacterKind, MomentPerson } from '@/lib/types';
 import CharacterWidget from './CharacterWidget';
 import ClockWidget from './ClockWidget';
-import { characterTimeline, clockTimeline, latestMoment, NO_CHARACTER, NO_CLOCK, NO_MOMENT, NO_TODO, todoTimeline, type ClockFaces, type Entry } from './data';
+import { characterTimeline, clockTimeline, friendLooks, inOrder, latestMoment, shortLabel, NO_CHARACTER, NO_CLOCK, NO_MOMENT, NO_TODO, todoTimeline, type Buddy, type ClockFaces, type Entry } from './data';
 import MomentWidget from './MomentWidget';
 import TodoWidget from './TodoWidget';
 
@@ -52,12 +52,13 @@ export function updateClock(today: ClockFaces, empty: ClockFaces) {
 
 const LOOKS = 'look-2-'; // go up a number when the pictures change
 const LOOK_WIDTH = 420;
+const FRIEND_WIDTH = 260; // up to 9 fit on one widget
 
-async function lookFile(kind: CharacterKind, outfit: Outfit) {
-  const file = new File(widgetsDirectory, `${LOOKS}${kind}-${outfit}.png`);
+async function lookFile(kind: CharacterKind, outfit: Outfit, width = LOOK_WIDTH) {
+  const file = new File(widgetsDirectory, `${LOOKS}${kind}-${outfit}-${width}.png`);
   if (!file.exists) {
     const picture = await Image.loadAsync(PICTURES[kind][outfit].still);
-    const image = await ImageManipulator.manipulate(picture).resize({ width: LOOK_WIDTH }).renderAsync();
+    const image = await ImageManipulator.manipulate(picture).resize({ width }).renderAsync();
     const small = new File((await image.saveAsync({ format: SaveFormat.PNG })).uri);
     if (!file.exists) await small.copy(file);
     small.delete();
@@ -67,15 +68,26 @@ async function lookFile(kind: CharacterKind, outfit: Outfit) {
 
 let characterTurn = 0;
 
-export async function updateCharacter(tasks: ClockTask[], byKey: (key: string) => Category, kind: CharacterKind = 'boy') {
+type Friends = { people: MomentPerson[]; me: string; when: string };
+const NO_FRIENDS: Friends = { people: [], me: '', when: '' };
+
+export async function updateCharacter(tasks: ClockTask[], byKey: (key: string) => Category, kind: CharacterKind = 'boy', friends: Friends = NO_FRIENDS) {
   const mine = ++characterTurn;
   const entries = characterTimeline(tasks, new Date(), byKey, kind);
   const outfits = [...new Set((Platform.OS === 'ios' ? entries : entries.slice(0, 1)).map((e) => e.props.outfit))];
   const files = new Map<Outfit, File>();
   for (const outfit of outfits) files.set(outfit, await lookFile(kind, outfit));
+  const others: { buddy: Buddy; file: File }[] = [];
+  for (const { id, name, look } of friendLooks(friends.people, friends.me)) {
+    const file = await lookFile(look.kind, look.outfit, FRIEND_WIDTH);
+    others.push({ file, buddy: { name, label: shortLabel(look.label), image: file.uri, link: `clockin:///user/${id}` } });
+  }
   if (mine !== characterTurn) return; // signed out or replaced while loading
-  show(CharacterWidget, entries.map(({ date, props }) => ({ date, props: { image: files.get(props.outfit)?.uri ?? '', label: props.label } })));
-  keepOnly('look-', [...files.values()].map((f) => f.name));
+  show(CharacterWidget, entries.map(({ date, props }) => {
+    const you: Buddy = { name: '', label: shortLabel(props.label), image: files.get(props.outfit)?.uri ?? '', link: 'clockin:///' };
+    return { date, props: { people: inOrder(you, others.map((o) => o.buddy)), page: 0, when: friends.when } };
+  }));
+  keepOnly('look-', [...files.values(), ...others.map((o) => o.file)].map((f) => f.name));
 }
 
 let shownMoment: string | null = null;

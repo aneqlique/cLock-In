@@ -1,6 +1,6 @@
 import { placeNames } from '@/features/social/places';
 import { partStart, toSongs } from '@/features/social/songs';
-import { characterTimeline, clockTimeline, latestMoment, todoTimeline } from '@/widgets/data';
+import { characterTimeline, clockTimeline, friendLooks, inOrder, latestMoment, todoTimeline } from '@/widgets/data';
 import { lookOf, outfitFor } from '../character';
 import { shortCount } from '../count';
 import { findCategory, READY_MADE } from '../categories';
@@ -10,7 +10,7 @@ import { withNames } from '../people';
 import { planReminders, taskAlerts } from '../reminders';
 import { hasEnded, occursOn, repeatLabel, seriesOverlaps } from '../series';
 import { coversMinute, findOverlap, isOnClock, overdueTasks, toClockTask } from '../tasks';
-import type { Series, Task } from '../types';
+import type { MomentPerson, Series, Task } from '../types';
 
 // 2026-01-05 is a Monday.
 const series = (extra: Partial<Series> = {}): Series => ({
@@ -213,4 +213,13 @@ test('tagged friends are named, then counted', () => {
   expect(withNames([person('Bo')])).toBe('with Bo');
   expect(withNames([person('Bo'), person('', 'cy')])).toBe('with Bo and cy');
   expect(withNames([person('Bo'), person('Cy'), person('Di')])).toBe('with Bo and 2 others');
+});
+
+test('the character widget shows busy friends first, and only those who share', () => {
+  const idle = { category: null, night: false, allDone: false };
+  const person = (id: string, status: object | null) => ({ user: { _id: id, username: id, firstName: '', profilePicture: '' }, streak: 0, moments: [], status }) as MomentPerson;
+  const people = [person('me', idle), person('bo', idle), person('cy', null), person('di', { ...idle, category: { key: 'work', name: 'Work' } })];
+  expect(friendLooks(people, 'me').map((f) => [f.name, f.look.label])).toEqual([['di', 'Working'], ['bo', 'Free time']]);
+  expect(inOrder('me', ['a', 'b', 'c'])).toEqual(['me', 'a', 'b', 'c']);
+  expect(inOrder('me', ['a', 'b', 'c', 'd'])).toEqual(['a', 'b', 'c', 'd', 'me']);
 });
