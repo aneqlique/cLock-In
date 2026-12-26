@@ -106,6 +106,8 @@ export type Post = {
   timeRange: string;
   description?: string;
   images: string[];
+  /** The order you gave the photos of a post of several tasks */
+  photoOrder?: string[];
   song?: Song;
   /** A name the author chose, not coordinates */
   place?: string;

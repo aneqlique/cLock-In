@@ -1,60 +1,35 @@
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { api, errorMessage } from '@/api';
-import { CircleButton, Icon } from '@/components/buttons';
-import { toast } from '@/components/feedback';
+import { View } from 'react-native';
+import { Icon } from '@/components/buttons';
 import { FieldLabel } from '@/components/fields';
 import { useCropper } from '@/components/photos/CropSheet';
-import { Photo } from '@/components/photos/Photo';
+import { moved, PhotoGrid, type GridPhoto } from '@/components/photos/PhotoGrid';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
-import { MAX_PHOTOS, pickPhotos, type NewPhoto } from './pickPhotos';
+import { MAX_PHOTOS, pickPhotos } from './pickPhotos';
 
-const SIZE = 104;
+let nextId = 1;
 
-type Props = {
-  /** Web URLs already on the entry */
-  saved: string[];
-  /** Picked just now, uploaded on save */
-  added: NewPhoto[];
-  onChange: (saved: string[], added: NewPhoto[]) => void;
-  disabled?: boolean;
-};
+type Props = { photos: GridPhoto[]; onChange: (photos: GridPhoto[]) => void; disabled?: boolean };
 
-/** Row of photos to add to or remove from, up to 10. */
-export function PhotoEditor({ saved, added, onChange, disabled: locked }: Props) {
+/** Up to 10 photos to add, remove and put in order. New ones can be cropped until they're saved. */
+export function PhotoEditor({ photos, onChange, disabled }: Props) {
   const { c } = useTheme();
   const [cropper, crop] = useCropper();
-  const [busy, setBusy] = useState(false);
-  const disabled = locked || busy;
-  const total = saved.length + added.length;
+  const total = photos.length;
 
   const pick = async () => {
     const picked = await pickPhotos(MAX_PHOTOS - total);
     const cropped = picked.length ? await crop(picked.map((p) => p.uri)) : null;
-    if (cropped) onChange(saved, [...added, ...cropped.map((uri) => ({ uri }))]);
+    if (cropped) onChange([...photos, ...cropped.map((uri) => ({ id: `new-${nextId++}`, uri, isNew: true }))]);
   };
-  const cropAdded = async (i: number) => {
-    const cropped = await crop([added[i].uri]);
-    if (cropped) onChange(saved, added.map((p, j) => (j === i ? { uri: cropped[0] } : p)));
-  };
-  // Uploads right away, so the photo keeps its place in the row
-  const cropSaved = async (i: number) => {
-    const cropped = await crop([saved[i]]);
-    if (!cropped || cropped[0] === saved[i]) return;
-    setBusy(true);
-    try {
-      const [url] = await api.uploadImages([{ uri: cropped[0] }]);
-      onChange(saved.map((uri, j) => (j === i ? url : uri)), added);
-    } catch (e) {
-      toast(`Couldn't save the cropped photo. ${errorMessage(e)}`);
-    } finally {
-      setBusy(false);
-    }
+  const cropNew = async (i: number) => {
+    const cropped = await crop([photos[i].uri]);
+    if (cropped) onChange(photos.map((p, j) => (j === i ? { ...p, uri: cropped[0] } : p)));
   };
 
+  const hints = [total > 1 && 'Hold and drag to change the order.', photos.some((p) => p.isNew) && 'Tap a new photo to crop it before you save.'].filter(Boolean);
   return (
     <View>
       <FieldLabel right={<Text variant="small" muted>{`${total}/${MAX_PHOTOS}`}</Text>}>Photos</FieldLabel>
@@ -71,55 +46,17 @@ export function PhotoEditor({ saved, added, onChange, disabled: locked }: Props)
           <Text variant="small" muted>{`Capture the moment, up to ${MAX_PHOTOS} photos`}</Text>
         </Tap>
       ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          style={{ marginHorizontal: -space.xl }}
-          contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xl }}
-        >
-          {total < MAX_PHOTOS && (
-            <Tap
-              haptic
-              disabled={disabled}
-              accessibilityLabel="Add photos"
-              onPress={pick}
-              style={{ width: SIZE, height: SIZE, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: c.circle }}
-            >
-              <Icon name="add-photo-alternate" color={c.textMuted} />
-              <Text variant="label" muted>Add</Text>
-            </Tap>
-          )}
-          {saved.map((uri, i) => (
-            <Tile key={`${i}-${uri}`} uri={uri} disabled={disabled} onCrop={() => void cropSaved(i)} onRemove={() => onChange(saved.filter((_, j) => j !== i), added)} />
-          ))}
-          {added.map((p, i) => (
-            <Tile key={`new-${i}-${p.uri}`} uri={p.uri} isNew disabled={disabled} onCrop={() => void cropAdded(i)} onRemove={() => onChange(saved, added.filter((_, j) => j !== i))} />
-          ))}
-        </ScrollView>
+        <PhotoGrid
+          photos={photos}
+          disabled={disabled}
+          onMove={(from, to) => onChange(moved(photos, from, to))}
+          onCrop={(i) => void cropNew(i)}
+          onRemove={(i) => onChange(photos.filter((_, j) => j !== i))}
+          onAdd={total < MAX_PHOTOS ? () => void pick() : undefined}
+        />
       )}
-      {total > 0 && <Text variant="small" muted style={{ paddingTop: space.sm }}>{busy ? 'Saving the cropped photo…' : 'Tap a photo to crop it'}</Text>}
+      {hints.length > 0 && <Text variant="small" muted style={{ paddingTop: space.sm }}>{hints.join(' ')}</Text>}
       {cropper}
-    </View>
-  );
-}
-
-function Tile({ uri, isNew, onCrop, onRemove, disabled }: { uri: string; isNew?: boolean; onCrop: () => void; onRemove: () => void; disabled?: boolean }) {
-  const { c } = useTheme();
-  return (
-    <View>
-      <Tap haptic disabled={disabled} accessibilityLabel="Crop photo" onPress={onCrop}>
-        <Photo uri={uri} style={{ width: SIZE, height: SIZE, borderRadius: radius.md }} />
-      </Tap>
-      {isNew && (
-        <View pointerEvents="none" style={{ position: 'absolute', left: 8, bottom: 8, borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: c.sand }}>
-          <Text variant="tiny" color={c.onSand}>New</Text>
-        </View>
-      )}
-      <CircleButton
-        icon="close" label="Remove photo" size={28} color="#000000A6" iconColor="#FFFFFF" disabled={disabled} onPress={onRemove}
-        style={{ position: 'absolute', top: 6, right: 6 }}
-      />
     </View>
   );
 }

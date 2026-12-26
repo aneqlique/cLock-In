@@ -9,7 +9,7 @@ export type UserUpdate = Partial<Omit<User, '_id'>>;
 
 /** null takes the song or place off */
 export type PostExtras = { song: Song | null; place: string | null; people: Tagged[] };
-export type PostUpdate = Partial<{ taskIds: string[]; timeZone: string; caption: string; audience: Audience } & PostExtras>;
+export type PostUpdate = Partial<{ taskIds: string[]; timeZone: string; caption: string; audience: Audience; photoOrder: string[] } & PostExtras>;
 
 /** The server only wants the ids of tagged friends. */
 const withIds = <T extends { people?: Tagged[] }>({ people, ...rest }: T) => ({ ...rest, ...(people && { people: people.map((p) => p._id) }) });
@@ -52,7 +52,7 @@ export const api = {
     request<{ comments: Comment[] }>('POST', `/posts/${postId}/comment`, { comment }),
 
   /** One post with several finished tasks from the same day, in this time zone */
-  createPost: (body: { taskIds: string[]; timeZone: string; caption: string; audience: Audience } & PostExtras) => request<Post>('POST', '/posts/group', withIds(body)),
+  createPost: (body: { taskIds: string[]; timeZone: string; caption: string; audience: Audience; photoOrder?: string[] } & PostExtras) => request<Post>('POST', '/posts/group', withIds(body)),
   updatePost: (id: string, body: PostUpdate) => request<Post>('PUT', `/posts/${id}`, withIds(body)),
   deletePost: (id: string) => request<{ message: string }>('DELETE', `/posts/${id}`),
 

@@ -148,7 +148,7 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
         </View>
       )}
 
-      {grouped && <TaskList tasks={tasks} mine={authorId === me} photo={images.length > 0 ? photo : null} />}
+      {grouped && <TaskList tasks={tasks} mine={authorId === me} photo={images[photo] ?? null} />}
 
       <View style={{ flexDirection: 'row', gap: space.sm, paddingHorizontal: space.sm, paddingTop: images.length && !grouped ? 0 : space.sm, paddingBottom: space.sm }}>
         <Action
@@ -173,16 +173,11 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
 });
 
 /** The tasks in a post. The one whose photo is showing stands out and shows its notes; tasks without photos always do. */
-function TaskList({ tasks, mine, photo }: { tasks: PostTask[]; mine: boolean; photo: number | null }) {
+function TaskList({ tasks, mine, photo }: { tasks: PostTask[]; mine: boolean; photo: string | null }) {
   const { c, tint, onTint } = useTheme();
   const { byKey } = useCategories();
   const use24h = useUse24h();
-  let seen = 0;
-  const rows = tasks.map((t) => {
-    const first = seen;
-    seen += t.images.length;
-    return { t, active: photo !== null && photo >= first && photo < seen };
-  });
+  const rows = tasks.map((t) => ({ t, active: photo !== null && t.images.includes(photo) }));
   // The photo's task moves to the top, so its notes are right under it
   const ordered = [...rows.filter((r) => r.active), ...rows.filter((r) => !r.active)];
   return (

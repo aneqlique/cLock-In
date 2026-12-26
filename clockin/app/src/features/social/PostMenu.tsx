@@ -9,6 +9,7 @@ import { useUser } from '@/state/session';
 import { useAudiences } from './audience';
 import { ComposeSheet } from './ComposeSheet';
 import { ExtrasSheet } from './extras';
+import { PhotoOrderSheet } from './PhotoOrderSheet';
 import { authorIdOf, usePatchPost } from './posts';
 
 /** What you can do with your own post, or one you're tagged in. Null `post` means closed. */
@@ -20,6 +21,7 @@ export function PostMenu({ post, onClose }: { post: Post | null; onClose: () => 
   const audiences = useAudiences();
   const [editing, setEditing] = useState<Post | null>(null);
   const [extrasFor, setExtrasFor] = useState<Post | null>(null);
+  const [arranging, setArranging] = useState<Post | null>(null);
   // Keeps the content while the sheet slides away
   const [last, setLast] = useState(post);
   if (post && post !== last) setLast(post);
@@ -91,7 +93,10 @@ export function PostMenu({ post, onClose }: { post: Post | null; onClose: () => 
                 }}
               />
             ))}
-            {!!last.tasks?.length && <SheetOption icon="edit" label="Edit post" hint="Caption, tasks, song, place and friends" onPress={then(() => setEditing(last))} />}
+            {!!last.tasks?.length && <SheetOption icon="edit" label="Edit post" hint="Caption, tasks, photo order, song, place and friends" onPress={then(() => setEditing(last))} />}
+            {!last.tasks?.length && last.images.length > 1 && (
+              <SheetOption icon="photo-library" label="Photo order" hint="Choose which photo comes first" onPress={then(() => setArranging(last))} />
+            )}
             {!last.tasks?.length && (
               <SheetOption icon="music-note" label="Song, place and friends" hint={last.song || last.place || last.people?.length ? 'Change or remove them' : 'Add them to this post'} onPress={then(() => setExtrasFor(last))} />
             )}
@@ -100,6 +105,7 @@ export function PostMenu({ post, onClose }: { post: Post | null; onClose: () => 
         )}
       </Sheet>
       <ComposeSheet key={editing?._id} visible={!!editing} post={editing ?? undefined} onClose={() => setEditing(null)} />
+      <PhotoOrderSheet post={arranging} onClose={() => setArranging(null)} />
       <ExtrasSheet post={extrasFor} onClose={() => setExtrasFor(null)} />
     </>
   );

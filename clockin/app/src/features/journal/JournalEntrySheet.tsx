@@ -9,6 +9,7 @@ import { ErrorNote, Field, FieldLabel, Row, TimeField } from '@/components/field
 import { Panel } from '@/components/Panel';
 import { ImageViewer } from '@/components/photos/ImageViewer';
 import { PhotoCarousel } from '@/components/photos/PhotoCarousel';
+import { savedPhotos, type GridPhoto } from '@/components/photos/PhotoGrid';
 import { Sheet } from '@/components/Sheet';
 import { cardFromTask, type CardInfo } from '@/features/share/cards';
 import { CardSheet, PictureButton } from '@/features/share/CardSheet';
@@ -26,7 +27,6 @@ import { useUse24h } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 import { PhotoEditor } from './PhotoEditor';
-import type { NewPhoto } from './pickPhotos';
 
 type Props = { task: Task | null; startEditing?: boolean; onClose: () => void };
 
@@ -42,8 +42,7 @@ type Draft = {
   start: number;
   end: number;
   notes: string;
-  saved: string[];
-  added: NewPhoto[];
+  photos: GridPhoto[];
   sharing: Sharing;
   extras: PostExtras;
 };
@@ -56,8 +55,7 @@ const toDraft = (task: Task): Draft => {
     start,
     end,
     notes: task.description ?? '',
-    saved: task.images ?? [],
-    added: [],
+    photos: savedPhotos(task.images ?? []),
     sharing: sharingOf(task),
     extras: extrasOf(task),
   };
@@ -109,11 +107,13 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
     setBusy('save');
     setError(null);
     try {
-      let images = draft.saved;
-      if (draft.added.length) {
-        images = [...images, ...(await api.uploadImages(draft.added))];
+      let { photos } = draft;
+      const added = photos.filter((p) => p.isNew);
+      if (added.length) {
+        const urls = await api.uploadImages(added);
+        photos = photos.map((p) => (p.isNew ? { id: p.id, uri: urls[added.indexOf(p)] } : p));
         // If the next step fails, trying again won't upload them twice
-        change({ saved: images, added: [] });
+        change({ photos });
       }
       const timeChanged = draft.start !== original.start || draft.end !== original.end;
       const updated = await api.updateTask(task._id, {
@@ -121,7 +121,7 @@ function Entry({ initial, startEditing, onClose }: { initial: Task; startEditing
         category: draft.category,
         timeRange: timeChanged ? `${toHHmm(draft.start)}-${toHHmm(draft.end)}` : task.timeRange,
         description: draft.notes.trim(),
-        images,
+        images: photos.map((p) => p.uri),
         ...sharingUpdate(draft.sharing),
         ...changedExtras(original.extras, draft.extras),
       });
@@ -271,7 +271,7 @@ function EntryForm({ draft, onChange, error, saving }: {
     <View pointerEvents={saving ? 'none' : 'auto'} style={{ gap: space.xs, opacity: saving ? 0.6 : 1 }}>
       <ErrorNote message={error} />
       <Panel>
-        <PhotoEditor saved={draft.saved} added={draft.added} onChange={(saved, added) => onChange({ saved, added })} disabled={saving} />
+        <PhotoEditor photos={draft.photos} onChange={(photos) => onChange({ photos })} disabled={saving} />
       </Panel>
       <ExtrasPanel value={draft.extras} onChange={(extras) => onChange({ extras })} />
       <Panel style={{ gap: space.lg }}>
