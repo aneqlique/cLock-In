@@ -7,7 +7,7 @@ import { syncReminders } from '@/lib/notifications';
 import { useClockTasks, useSeries } from '@/state/data';
 import { useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
-import { useUnreadCount } from '@/features/notifications/notifications';
+import { useUnreadMessages } from '@/features/messages/messages';
 import { useTimeZone } from '@/features/character/useTimeZone';
 import { WidgetSync } from '@/widgets/WidgetSync';
 
@@ -15,7 +15,7 @@ const ITEMS: NavItem[] = [
   { name: 'index', label: 'Clock', icon: 'schedule' },
   { name: 'journal', label: 'Journal', icon: 'auto-stories' },
   { name: 'feed', label: 'Feed', icon: 'favorite-border' },
-  { name: 'notifications', label: 'Notifications', icon: 'notifications-none' },
+  { name: 'messages', label: 'Messages', icon: 'chat-bubble-outline' },
   { name: 'profile', label: 'Profile', icon: 'person-outline' },
 ];
 
@@ -40,7 +40,7 @@ function useReminderTaps() {
 
 export default function TabsLayout() {
   const { c } = useTheme();
-  const unread = useUnreadCount();
+  const messages = useUnreadMessages();
   useReminderSync();
   useReminderTaps();
   useTimeZone();
@@ -52,7 +52,7 @@ export default function TabsLayout() {
         tabBar={({ state, navigateToTab }) => (
           <NavPanel
             items={ITEMS}
-            news={{ notifications: unread }}
+            news={{ messages }}
             active={state.routes[state.index].name}
             onSelect={(name) => {
               if (name === state.routes[state.index].name) return reselectTab();

@@ -51,6 +51,14 @@ export const overdueTasks = (tasks: ClockTask[], now: Date) =>
     .filter((t) => !t.done && t.end <= now && t.start >= addDays(now, -1))
     .sort((a, b) => a.end.getTime() - b.end.getTime());
 
+export const MISSED_DAYS = 14;
+
+/** Unfinished tasks from the days before today, newest first. Older ones than MISSED_DAYS are left in peace. */
+export const missedTasks = (tasks: ClockTask[], now: Date) =>
+  tasks
+    .filter((t) => !t.done && t.end <= now && t.start < startOfDay(now) && t.start >= addDays(now, -MISSED_DAYS))
+    .sort((a, b) => b.start.getTime() - a.start.getTime());
+
 export const isActiveAt = (t: ClockTask, now: Date) => !t.done && now >= t.start && now < t.end;
 
 /** Tasks leave the clock at midnight, except overnight ones, which stay until they end. */

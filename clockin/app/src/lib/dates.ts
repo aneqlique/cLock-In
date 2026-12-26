@@ -11,6 +11,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export const isoWeekday = (d: Date) => d.getDay() || 7;
 export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+/** Monday */
+export const weekStart = (d: Date) => addDays(d, 1 - isoWeekday(d));
 export const isSameDay = (a: Date, b: Date) => startOfDay(a).getTime() === startOfDay(b).getTime();
 
 /** "2026-01-05": the local day, as sent to the backend. */

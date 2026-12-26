@@ -14,21 +14,47 @@ import { Text } from '@/components/Text';
 import { MAX_PHOTOS, pickPhotos, takePhoto, type NewPhoto } from '@/features/journal/pickPhotos';
 import { dateKey } from '@/lib/dates';
 import type { Task } from '@/lib/types';
+import { useSendSoon } from './sendSoon';
 import { usePatchTask } from '@/state/data';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 
-/** Sends friends a photo of the task you're doing. New photos also go to the task's Journal entry. */
-export function ShareMomentSheet({ task, visible, onClose }: { task: Task; visible: boolean; onClose: () => void }) {
-  return visible ? <Share task={task} onClose={onClose} /> : null;
+type Shot = { uri: string; isNew: boolean };
+
+/**
+ * Shows friends the task you're doing. `quick` opens the camera and sends the photo by itself.
+ * `open` shows the sheet with a note and your library, starting with the task's latest photo.
+ */
+export function useShareMoment(task: Task | null, onOpen?: (open: boolean) => void) {
+  const [first, setFirst] = useState<{ photo: Shot | null } | null>(null);
+  const sendSoon = useSendSoon();
+  const quick = async () => {
+    if (!task) return;
+    onOpen?.(true);
+    const [shot] = await takePhoto();
+    onOpen?.(false);
+    if (shot) sendSoon(task, shot.uri);
+  };
+  const open = () => {
+    if (!task) return;
+    const saved = task.images?.at(-1);
+    onOpen?.(true);
+    setFirst({ photo: saved ? { uri: saved, isNew: false } : null });
+  };
+  const close = () => {
+    setFirst(null);
+    onOpen?.(false);
+  };
+  return { quick: () => void quick(), open, sheet: task && first ? <Share task={task} first={first.photo} onClose={close} /> : null };
 }
 
-function Share({ task, onClose }: { task: Task; onClose: () => void }) {
+/** New photos also go to the task's Journal entry. */
+function Share({ task, first, onClose }: { task: Task; first: Shot | null; onClose: () => void }) {
   const { c } = useTheme();
   const queries = useQueryClient();
   const patchTask = usePatchTask();
   const saved = task.images ?? [];
-  const [photo, setPhoto] = useState<{ uri: string; isNew: boolean } | null>(saved.length ? { uri: saved[saved.length - 1], isNew: false } : null);
+  const [photo, setPhoto] = useState(first);
   const [cropper, crop] = useCropper();
   const [side, setSide] = useState(0);
   const [note, setNote] = useState('');
@@ -37,10 +63,9 @@ function Share({ task, onClose }: { task: Task; onClose: () => void }) {
 
   const choose = async (get: () => Promise<NewPhoto[]>) => {
     const [picked] = await get();
-    const cropped = picked && (await crop([picked.uri]));
-    if (cropped) setPhoto({ uri: cropped[0], isNew: true });
+    if (picked) setPhoto({ uri: picked.uri, isNew: true });
   };
-  const cropAgain = async () => {
+  const editPhoto = async () => {
     const cropped = photo && (await crop([photo.uri]));
     if (cropped && cropped[0] !== photo.uri) setPhoto({ uri: cropped[0], isNew: true });
   };
@@ -82,7 +107,7 @@ function Share({ task, onClose }: { task: Task; onClose: () => void }) {
           {photo ? (
             <>
               <WholePhoto uri={photo.uri} width={side} height={side} />
-              <CircleButton icon="crop" label="Crop" disabled={busy} onPress={() => void cropAgain()} style={{ position: 'absolute', right: space.md, bottom: space.md }} />
+              <CircleButton icon="tune" label="Edit photo" disabled={busy} onPress={() => void editPhoto()} style={{ position: 'absolute', right: space.md, bottom: space.md }} />
             </>
           ) : (
             <>

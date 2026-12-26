@@ -12,6 +12,7 @@ import { Text } from '@/components/Text';
 import { categoryIcon, postCategory, type IconName } from '@/lib/categories';
 import { shortCount } from '@/lib/count';
 import { formatRange, timeAgo } from '@/lib/dates';
+import { withNames } from '@/lib/people';
 import type { Post, PostTask } from '@/lib/types';
 import { useCategories } from '@/state/data';
 import { useUse24h, useUser } from '@/state/session';
@@ -19,6 +20,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 import { authorIdOf } from './posts';
 import { PostSong } from './SongPill';
+import { TaggedSheet } from './TagSheet';
 
 const NOTE_LINES = 3;
 
@@ -27,12 +29,13 @@ type Props = {
   onLike: (post: Post) => void;
   onComments: (post: Post) => void;
   onPhoto: (images: string[], index: number) => void;
-  /** Opens the menu on your own posts */
+  /** Opens the post's menu */
   onMore: (post: Post) => void;
+  onShare: (post: Post) => void;
 };
 
 /** One shared journal entry, or several in one post, on the Feed and on profiles. */
-export const PostCard = memo(function PostCard({ post, onLike, onComments, onPhoto, onMore }: Props) {
+export const PostCard = memo(function PostCard({ post, onLike, onComments, onPhoto, onMore, onShare }: Props) {
   const { c } = useTheme();
   const { _id: me } = useUser();
   const { byKey } = useCategories();
@@ -47,6 +50,8 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
   const category = authorIdOf(post) === me ? byKey(post.category) : postCategory(post);
   const tasks = post.tasks ?? [];
   const grouped = tasks.length > 0;
+  const people = post.people ?? [];
+  const [showTagged, setShowTagged] = useState(false);
   const forFriends = post.audience === 'friends';
   const [photo, setPhoto] = useState(0);
   const burst = useSharedValue(0);
@@ -65,8 +70,8 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
   };
 
   const authorId = authorIdOf(post);
-  const openAuthor = () =>
-    authorId === me ? router.navigate('/profile') : router.navigate({ pathname: '/user/[id]', params: { id: authorId } });
+  const openPerson = (id: string) =>
+    id === me ? router.navigate('/profile') : router.navigate({ pathname: '/user/[id]', params: { id } });
 
   return (
     <View>
@@ -76,7 +81,7 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
           disabled={!authorId}
           accessibilityLabel={`${username}, ${timeAgo(post.createdAt)}${forFriends ? ', friends only' : ''}${post.place ? `, at ${post.place}` : ''}`}
           accessibilityHint="Opens the profile"
-          onPress={openAuthor}
+          onPress={() => openPerson(authorId)}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }}
         >
           <Avatar uri={post.profilePicture || author?.profilePicture} name={username} size={46} color={c.panel} />
@@ -98,8 +103,21 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
             <CategoryChip category={category} />
           </View>
         )}
-        {authorId === me && <CircleButton size={40} color={c.panel} icon="more-horiz" label="Post options" onPress={() => onMore(post)} />}
+        <CircleButton size={40} color={c.panel} icon="more-horiz" label="Post options" onPress={() => onMore(post)} />
       </View>
+
+      {people.length > 0 && (
+        <Tap
+          hitSlop={8}
+          accessibilityLabel={`Tagged: ${withNames(people)}`}
+          onPress={() => (people.length === 1 ? openPerson(people[0]._id) : setShowTagged(true))}
+          style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, marginTop: -space.sm, marginLeft: space.lg + 46 + space.md, marginRight: space.lg, paddingBottom: space.md }}
+        >
+          <Icon name="group" size={14} color={c.textMuted} />
+          <Text variant="small" muted numberOfLines={1} style={{ flexShrink: 1 }}>{withNames(people)}</Text>
+        </Tap>
+      )}
+      <TaggedSheet people={people} visible={showTagged} onClose={() => setShowTagged(false)} onOpen={openPerson} />
 
       {post.song && (
         <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
@@ -130,7 +148,7 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
         </View>
       )}
 
-      {grouped && <TaskList tasks={tasks} mine={authorId === me} photo={images.length > 0 ? photo : null} />}
+      {grouped && <TaskList tasks={tasks} mine={authorId === me} photo={images[photo] ?? null} />}
 
       <View style={{ flexDirection: 'row', gap: space.sm, paddingHorizontal: space.sm, paddingTop: images.length && !grouped ? 0 : space.sm, paddingBottom: space.sm }}>
         <Action
@@ -147,22 +165,19 @@ export const PostCard = memo(function PostCard({ post, onLike, onComments, onPho
           label={`Comments, ${post.comments?.length ?? 0}`}
           onPress={() => onComments(post)}
         />
+        <View style={{ flex: 1 }} />
+        <Action icon="ios-share" label="Share" onPress={() => onShare(post)} />
       </View>
     </View>
   );
 });
 
 /** The tasks in a post. The one whose photo is showing stands out and shows its notes; tasks without photos always do. */
-function TaskList({ tasks, mine, photo }: { tasks: PostTask[]; mine: boolean; photo: number | null }) {
+function TaskList({ tasks, mine, photo }: { tasks: PostTask[]; mine: boolean; photo: string | null }) {
   const { c, tint, onTint } = useTheme();
   const { byKey } = useCategories();
   const use24h = useUse24h();
-  let seen = 0;
-  const rows = tasks.map((t) => {
-    const first = seen;
-    seen += t.images.length;
-    return { t, active: photo !== null && photo >= first && photo < seen };
-  });
+  const rows = tasks.map((t) => ({ t, active: photo !== null && t.images.includes(photo) }));
   // The photo's task moves to the top, so its notes are right under it
   const ordered = [...rows.filter((r) => r.active), ...rows.filter((r) => !r.active)];
   return (
@@ -197,7 +212,7 @@ function TaskList({ tasks, mine, photo }: { tasks: PostTask[]; mine: boolean; ph
 }
 
 function Action({ icon, count, label, color, selected, onPress }: {
-  icon: IconName; count: number; label: string; color?: string; selected?: boolean; onPress: () => void;
+  icon: IconName; count?: number; label: string; color?: string; selected?: boolean; onPress: () => void;
 }) {
   const { c } = useTheme();
   return (
@@ -210,7 +225,7 @@ function Action({ icon, count, label, color, selected, onPress }: {
       style={{ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, paddingHorizontal: space.sm }}
     >
       <Icon name={icon} size={23} color={color ?? c.textMuted} />
-      <Text variant="label" color={color ?? c.textMuted}>{shortCount(count)}</Text>
+      {count !== undefined && <Text variant="label" color={color ?? c.textMuted}>{shortCount(count)}</Text>}
     </Tap>
   );
 }

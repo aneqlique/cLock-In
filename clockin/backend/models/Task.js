@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { songSchema, placeField } = require('./extras');
+const { songSchema, placeField, peopleField } = require('./extras');
 const { dateField } = require('../utils/dates');
 
 const taskSchema = new mongoose.Schema({
@@ -30,6 +30,7 @@ const taskSchema = new mongoose.Schema({
   // null means it was taken off
   song: songSchema,
   place: placeField,
+  people: peopleField,
   completedAt: { type: Date },
   alarm: {
     enabled: { type: Boolean, default: false },

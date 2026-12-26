@@ -7,12 +7,15 @@ import { CircleButton } from '@/components/buttons';
 import { EmptyState, toast } from '@/components/feedback';
 import { Field } from '@/components/fields';
 import { Sheet } from '@/components/Sheet';
+import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
 import { timeAgo } from '@/lib/dates';
 import type { Comment } from '@/lib/types';
+import { useUser } from '@/state/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 import { usePatchPost } from './posts';
+import { ReportSheet } from './ReportSheet';
 import { useLast } from './useLast';
 
 const MAX_LENGTH = 1000;
@@ -20,6 +23,7 @@ const MAX_LENGTH = 1000;
 /** Comments on a post. Null `postId` means closed. */
 export function CommentsSheet({ postId, onClose }: { postId: string | null; onClose: () => void }) {
   const id = useLast(postId);
+  const [reporting, setReporting] = useState<Comment | null>(null);
   const { data } = useQuery<Comment[]>({ queryKey: ['comments', id], enabled: false, queryFn: () => api.comments(id!) });
   return (
     <Sheet
@@ -29,13 +33,16 @@ export function CommentsSheet({ postId, onClose }: { postId: string | null; onCl
       scroll={false}
       footer={id && <Composer key={id} postId={id} />}
     >
-      {id && <CommentList postId={id} />}
+      {id && <CommentList postId={id} onReport={setReporting} />}
+      {/* Inside, because iOS can't open a sheet next to another one */}
+      <ReportSheet target={id && reporting ? { kind: 'comment', id: reporting._id, postId: id } : null} onClose={() => setReporting(null)} />
     </Sheet>
   );
 }
 
-function CommentList({ postId }: { postId: string }) {
+function CommentList({ postId, onReport }: { postId: string; onReport: (comment: Comment) => void }) {
   const { c } = useTheme();
+  const { _id: me } = useUser();
   const patchPost = usePatchPost();
   const list = useRef<FlatList<Comment>>(null);
   const { data, isPending, error, refetch } = useQuery({
@@ -74,13 +81,19 @@ function CommentList({ postId }: { postId: string }) {
       renderItem={({ item }) => (
         <View style={{ flexDirection: 'row', gap: space.md }}>
           <Avatar uri={item.profilePicture} name={item.username || 'User'} size={38} />
-          <View style={{ flexShrink: 1, backgroundColor: c.panel, borderRadius: radius.md, borderTopLeftRadius: 6, borderCurve: 'continuous', paddingHorizontal: 16, paddingVertical: 11, gap: 2 }}>
+          <Tap
+            scaleTo={0.98}
+            accessibilityRole="text"
+            accessibilityHint={item.userId === me ? undefined : 'Hold to report'}
+            onLongPress={item.userId === me ? undefined : () => onReport(item)}
+            style={{ flexShrink: 1, backgroundColor: c.panel, borderRadius: radius.md, borderTopLeftRadius: 6, borderCurve: 'continuous', paddingHorizontal: 16, paddingVertical: 11, gap: 2 }}
+          >
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm }}>
               <Text variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>{item.username || 'User'}</Text>
               <Text variant="small" muted>{timeAgo(item.createdAt)}</Text>
             </View>
             <Text>{item.comment}</Text>
-          </View>
+          </Tap>
         </View>
       )}
     />

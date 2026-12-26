@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 package-lock.json
+!clockin/backend/package-lock.json
 
 # Builds
 build/
@@ -29,6 +30,7 @@ GoogleService-Info.plist
 local.properties
 
 # Logs, caches and local data
+backups/
 *.log
 *.tmp
 *.swp

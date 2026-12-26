@@ -11,11 +11,15 @@
       "bundleIdentifier": "com.aneqlique.clockin",
       "supportsTablet": false,
       "config": { "usesNonExemptEncryption": false },
-      "infoPlist": { "NSLocalNetworkUsageDescription": "Connect to the cLock-In server on your network." }
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Connect to the cLock-In server on your network.",
+        "LSApplicationQueriesSchemes": ["instagram-stories"]
+      }
     },
     "android": {
       "package": "com.aneqlique.clockin",
-      "adaptiveIcon": { "backgroundColor": "#EAE6E0", "foregroundImage": "./assets/adaptive-icon.png" }
+      "adaptiveIcon": { "backgroundColor": "#EAE6E0", "foregroundImage": "./assets/adaptive-icon.png" },
+      "blockedPermissions": ["android.permission.READ_MEDIA_VISUAL_USER_SELECTED", "android.permission.ACTIVITY_RECOGNITION"]
     },
     "plugins": [
       "expo-router",
@@ -29,11 +33,17 @@
         "cameraPermission": "Take photos for your tasks and journal entries.",
         "microphonePermission": false
       }],
+      ["expo-media-library", {
+        "photosPermission": "Add photos to your journal entries and profile.",
+        "savePhotosPermission": "Save pictures of your tasks and your day.",
+        "granularPermissions": []
+      }],
       ["expo-audio", {
         "microphonePermission": false,
         "recordAudioAndroid": false,
         "enableBackgroundPlayback": false
       }],
+      ["expo-sensors", { "motionPermission": "Count your steps, to show them next to your day." }],
       ["expo-location", {
         "locationWhenInUsePermission": "Suggest a place name for your post.",
         "locationAlwaysAndWhenInUsePermission": false,
@@ -57,14 +67,19 @@
             "android": { "targetCellWidth": 2, "targetCellHeight": 2, "minWidth": 110, "initialLayout": "./src/widgets/ClockWidget.android.tsx" }
           },
           {
+            "name": "DigitalWidget", "displayName": "Digital clock and tasks", "description": "The time, with what you're doing now and what's next.",
+            "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge"], "initialLayout": "./src/widgets/DigitalWidget.tsx" },
+            "android": null
+          },
+          {
             "name": "MomentWidget", "displayName": "Moments", "description": "The latest moment from a friend.",
             "ios": { "supportedFamilies": ["systemSmall", "systemLarge"], "contentMarginsDisabled": true, "initialLayout": "./src/widgets/MomentWidget.tsx" },
             "android": { "targetCellWidth": 2, "targetCellHeight": 2, "minWidth": 110, "initialLayout": "./src/widgets/MomentWidget.android.tsx" }
           },
           {
-            "name": "CharacterWidget", "displayName": "Your character", "description": "Dressed for what you're doing right now.",
-            "ios": { "supportedFamilies": ["systemSmall", "systemLarge"], "contentMarginsDisabled": true, "initialLayout": "./src/widgets/CharacterWidget.tsx" },
-            "android": { "targetCellWidth": 2, "targetCellHeight": 2, "minWidth": 110, "initialLayout": "./src/widgets/CharacterWidget.android.tsx" }
+            "name": "CharacterWidget", "displayName": "You and friends", "description": "What you and your friends are doing right now.",
+            "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge"], "contentMarginsDisabled": true, "initialLayout": "./src/widgets/CharacterWidget.tsx" },
+            "android": { "targetCellWidth": 2, "targetCellHeight": 2, "minWidth": 150, "minHeight": 150, "initialLayout": "./src/widgets/CharacterWidget.android.tsx" }
           }
         ]
       }]

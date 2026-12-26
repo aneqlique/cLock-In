@@ -1,14 +1,5 @@
-const cloudinary = require('../config/cloudinary');
+const { uploadPhoto } = require('../services/photoService');
 const { HttpError } = require('../utils/http');
-
-const uploadOne = (file) =>
-  new Promise((resolve, reject) => {
-    cloudinary.uploader
-      .upload_stream({ folder: 'clockin_tasks', resource_type: 'image' }, (error, result) =>
-        error ? reject(error) : resolve(result.secure_url)
-      )
-      .end(file.buffer);
-  });
 
 const uploadImages = async (req, res) => {
   const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = process.env;
@@ -20,7 +11,7 @@ const uploadImages = async (req, res) => {
 
   let images;
   try {
-    images = await Promise.all(req.files.map(uploadOne));
+    images = await Promise.all(req.files.map((file) => uploadPhoto(file, req.user.id)));
   } catch (error) {
     console.error('Cloudinary upload failed:', error);
     return res.status(502).json({ message: "Couldn't upload the photos. Please try again." });

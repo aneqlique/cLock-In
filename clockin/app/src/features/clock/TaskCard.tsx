@@ -20,12 +20,13 @@ type Props = {
   current: boolean;
   onToggle: () => void;
   onEdit: () => void;
+  onJournal: () => void;
   onDelete: () => void;
   onHide: () => void;
 };
 
 /** A task on the Clock tab. Swipe right to finish, left to delete; the ••• button offers the same without swiping. */
-export function TaskCard({ task, current, onToggle, onEdit, onDelete, onHide }: Props) {
+export function TaskCard({ task, current, onToggle, onEdit, onJournal, onDelete, onHide }: Props) {
   const { c, tint } = useTheme();
   const { byKey } = useCategories();
   const use24h = useUse24h();
@@ -109,7 +110,11 @@ export function TaskCard({ task, current, onToggle, onEdit, onDelete, onHide }: 
 
           {menu && (
             <Animated.View entering={FadeIn.duration(160)} style={{ flexDirection: 'row', gap: space.sm, padding: space.md, paddingTop: 0 }}>
-              <MenuButton icon="edit" label="Edit" onPress={fromMenu(onEdit)} />
+              {done ? (
+                <MenuButton icon="auto-stories" label="Journal" onPress={fromMenu(onJournal)} />
+              ) : (
+                <MenuButton icon="edit" label="Edit" onPress={fromMenu(onEdit)} />
+              )}
               {done && <MenuButton icon="visibility-off" label="Hide" onPress={fromMenu(onHide)} />}
               <MenuButton icon="delete-outline" label="Delete" color={c.danger} onPress={fromMenu(onDelete)} />
             </Animated.View>

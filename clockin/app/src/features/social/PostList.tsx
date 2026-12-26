@@ -13,6 +13,7 @@ import { space } from '@/theme/tokens';
 import { CommentsSheet } from './CommentsSheet';
 import { PostCard } from './PostCard';
 import { PostMenu } from './PostMenu';
+import { ShareSheet } from './ShareSheet';
 import { useToggleLike } from './posts';
 import { useAutoplay } from './useAutoplay';
 
@@ -26,8 +27,6 @@ type Props = {
   errorTitle: string;
   /** False on pushed pages without the nav panel */
   tabs?: boolean;
-  /** Shown in place of the posts, for a second tab on the same page */
-  instead?: ReactElement;
 };
 
 /** A thin line from edge to edge between posts. */
@@ -37,12 +36,13 @@ function Divider() {
 }
 
 /** A page of posts, with likes, comments and the photo viewer wired up. */
-export function PostList({ header, top, query, onRefresh, empty, errorTitle, tabs = true, instead }: Props) {
+export function PostList({ header, top, query, onRefresh, empty, errorTitle, tabs = true }: Props) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const like = useToggleLike();
   const [refreshing, setRefreshing] = useState(false);
   const [menuFor, setMenuFor] = useState<Post | null>(null);
+  const [shareFor, setShareFor] = useState<Post | null>(null);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const [viewer, setViewer] = useState<{ images: string[]; index: number | null }>({ images: [], index: null });
 
@@ -61,7 +61,7 @@ export function PostList({ header, top, query, onRefresh, empty, errorTitle, tab
   const openComments = useCallback((post: Post) => setCommentsFor(post._id), []);
   const openPhoto = useCallback((images: string[], index: number) => setViewer({ images, index }), []);
 
-  const placeholder = instead ?? (query.isPending ? (
+  const placeholder = query.isPending ? (
     <View style={{ gap: space.xs }}>
       <Skeleton height={380} />
       <Skeleton height={200} />
@@ -70,7 +70,7 @@ export function PostList({ header, top, query, onRefresh, empty, errorTitle, tab
     <EmptyState icon="cloud-off" title={errorTitle} message={errorMessage(query.error)} actionLabel="Try again" onAction={() => void query.refetch()} />
   ) : (
     empty
-  ));
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -78,10 +78,10 @@ export function PostList({ header, top, query, onRefresh, empty, errorTitle, tab
       <FlatList
         ref={list}
         style={BEHIND_HEADER.style}
-        data={instead ? [] : (query.data ?? [])}
+        data={query.data ?? []}
         {...autoplay}
         keyExtractor={(p) => p._id}
-        renderItem={({ item }) => <PostCard post={item} onLike={like} onComments={openComments} onPhoto={openPhoto} onMore={setMenuFor} />}
+        renderItem={({ item }) => <PostCard post={item} onLike={like} onComments={openComments} onPhoto={openPhoto} onMore={setMenuFor} onShare={setShareFor} />}
         ItemSeparatorComponent={Divider}
         ListHeaderComponent={top}
         ListEmptyComponent={placeholder}
@@ -91,6 +91,7 @@ export function PostList({ header, top, query, onRefresh, empty, errorTitle, tab
       />
       <CommentsSheet postId={commentsFor} onClose={() => setCommentsFor(null)} />
       <PostMenu post={menuFor} onClose={() => setMenuFor(null)} />
+      <ShareSheet post={shareFor} onClose={() => setShareFor(null)} />
       <ImageViewer images={viewer.images} index={viewer.index} onClose={() => setViewer((v) => ({ ...v, index: null }))} />
     </View>
   );

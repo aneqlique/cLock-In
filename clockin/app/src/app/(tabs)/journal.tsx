@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { errorMessage } from '@/api';
@@ -9,6 +10,7 @@ import { HeaderPanel, Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { Columns, EntryGrid } from '@/features/journal/EntryGrid';
 import { JournalEntrySheet } from '@/features/journal/JournalEntrySheet';
+import { LogTaskSheet } from '@/features/journal/LogTaskSheet';
 import { MonthCalendar } from '@/features/journal/MonthCalendar';
 import { matchesSearch } from '@/features/journal/search';
 import { WeekStrip } from '@/features/journal/WeekStrip';
@@ -16,10 +18,14 @@ import { dateKey, formatDay, isSameDay } from '@/lib/dates';
 import { entryDate } from '@/lib/tasks';
 import type { Task } from '@/lib/types';
 import { useCategories, useNow, useTasks } from '@/state/data';
+import { formatSteps, useSteps } from '@/state/steps';
+import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 
 /** The Journal tab: finished tasks, by the day they were finished. */
 export default function JournalScreen() {
+  const { c } = useTheme();
+  const router = useRouter();
   const now = useNow();
   const { data, error, isPending, refetch } = useTasks();
   const { byKey } = useCategories();
@@ -28,6 +34,8 @@ export default function JournalScreen() {
   const [monthView, setMonthView] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<Task | null>(null);
+  const [logging, setLogging] = useState<Date | null>(null);
+  const steps = useSteps();
 
   const entries = useMemo(
     () =>
@@ -54,6 +62,8 @@ export default function JournalScreen() {
     return d !== null && isSameDay(d, day);
   });
 
+  const walked = searching ? undefined : steps?.[dateKey(day)];
+
   const select = (d: Date) => setPicked(isSameDay(d, new Date()) ? null : d);
   const refresh = async () => {
     setRefreshing(true);
@@ -69,6 +79,7 @@ export default function JournalScreen() {
         header={
           <HeaderPanel
             title="Journal"
+            left={<CircleButton icon="insights" label="Your week" onPress={() => router.push('/insights')} />}
             right={
               <CircleButton
                 icon={monthView ? 'view-week' : 'calendar-month'}
@@ -102,10 +113,13 @@ export default function JournalScreen() {
           <View style={{ flex: 1 }}>
             <Text variant="title">{searching ? 'Results' : picked ? formatDay(picked) : "Today's entries"}</Text>
             {!isPending && (
-              <Text variant="small" muted>{`${shown.length} ${shown.length === 1 ? 'entry' : 'entries'}`}</Text>
+              <Text variant="small" muted>{`${shown.length} ${shown.length === 1 ? 'entry' : 'entries'}${walked ? ` · ${formatSteps(walked)}` : ''}`}</Text>
             )}
           </View>
           {picked && !searching && <Chip label="Today" icon="today" selected onPress={() => setPicked(null)} />}
+          {!searching && day <= now && (
+            <CircleButton icon="add" label="Log a finished task" color={c.sand} iconColor={c.onSand} onPress={() => setLogging(day)} />
+          )}
         </View>
 
         {isPending ? (
@@ -117,11 +131,12 @@ export default function JournalScreen() {
         ) : searching ? (
           <EmptyState icon="search-off" title="No matches" message="Try a different word, category or date (e.g. 10/27/2026)." />
         ) : picked ? (
-          <EmptyState icon="event-busy" title="Nothing journaled this day" message="Completed tasks show up here on the day you finish them." />
+          <EmptyState icon="event-busy" title="Nothing journaled this day" message="Did something that day? Add it with the plus." />
         ) : (
           <EmptyState icon="auto-stories" title="Your journal starts here" message="Complete a task on the Clock and it will appear here, ready for photos and notes." />
         )}
       </Screen>
+      {logging && <LogTaskSheet day={logging} onClose={() => setLogging(null)} />}
       <JournalEntrySheet task={open} onClose={() => setOpen(null)} />
     </>
   );

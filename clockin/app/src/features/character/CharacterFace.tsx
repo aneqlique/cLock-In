@@ -1,8 +1,10 @@
 import { View } from 'react-native';
+import { Grain } from '@/components/Panel';
 import { Text } from '@/components/Text';
+import { useSkin } from '@/features/clock/skins';
 import { lookOf, statusAt } from '@/lib/character';
 import { formatClock } from '@/lib/dates';
-import type { ClockTask } from '@/lib/tasks';
+import { isActiveAt, type ClockTask } from '@/lib/tasks';
 import { useCategories } from '@/state/data';
 import { useUse24h, useUser } from '@/state/session';
 import { Character } from './Character';
@@ -13,9 +15,14 @@ export function CharacterFace({ size, tasks, now }: { size: number; tasks: Clock
   const { byKey } = useCategories();
   const use24h = useUse24h();
   const look = lookOf(statusAt(tasks, now, byKey, useUser().character));
+  const skin = useSkin({ tasks, current: tasks.find((t) => isActiveAt(t, now)) ?? null, now });
+  const circle = size - 64;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'flex-end' }}>
-      <Character look={look} width={(size - 64) / RATIO} cheers={tasks.filter((t) => t.done).length} />
+      <View style={{ position: 'absolute', top: 0, width: circle, height: circle, borderRadius: circle / 2, overflow: 'hidden', backgroundColor: skin.face }}>
+        <Grain opacity={0.7} />
+      </View>
+      <Character look={look} width={(circle - 26) / RATIO} cheers={tasks.filter((t) => t.done).length} />
       <Text variant="title" center style={{ marginTop: 8 }}>{look.label}</Text>
       <Text muted>{formatClock(now, use24h)}</Text>
     </View>

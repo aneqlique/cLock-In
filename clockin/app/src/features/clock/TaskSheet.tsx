@@ -24,6 +24,8 @@ type Props = {
   visible: boolean;
   /** Null adds a new task to today. */
   existing: ClockTask | null;
+  /** Moves `existing`, from an earlier day, to today */
+  toToday?: boolean;
   /** Today's tasks, for the overlap check */
   tasks: ClockTask[];
   hidden: Set<string>;
@@ -36,20 +38,34 @@ const nextQuarter = () => {
   return ((Math.floor((now.getHours() * 60 + now.getMinutes()) / 15) + 1) * 15) % 1440;
 };
 
+/** The task's own time if that's still ahead and free today, or else the next free quarter hour. */
+const startToday = ({ startMinute, duration }: ClockTask, tasks: ClockTask[], hidden: Set<string>) => {
+  const now = new Date();
+  const first = nextQuarter();
+  const later = Array.from({ length: Math.ceil((1440 - first) / 15) }, (_, i) => first + i * 15);
+  const free = [startMinute, ...later].find((minute) => {
+    const { start, end } = rangeOn(now, minute, minute + duration);
+    return start > now && !findOverlap(start, end, tasks, hidden);
+  });
+  return free ?? first;
+};
+
 /** Add or edit a task. Give it a new `key` each time it opens, so the form starts fresh. */
-export function TaskSheet({ visible, existing, tasks, hidden, series, onClose }: Props) {
+export function TaskSheet({ visible, existing, toToday = false, tasks, hidden, series, onClose }: Props) {
   const { c } = useTheme();
   const { categories } = useCategories();
   const refresh = useRefreshTasks();
 
   const [before] = useState<RepeatRule | null>(() => {
-    const rule = series.find((s) => s._id === existing?.raw.series);
+    const rule = toToday ? undefined : series.find((s) => s._id === existing?.raw.series);
     return rule ? { days: rule.days, endDate: rule.endDate ?? null } : null;
   });
   const [title, setTitle] = useState(existing?.title ?? '');
   const [category, setCategory] = useState(existing?.category ?? categories[0].key);
-  const [start, setStart] = useState(() => existing?.startMinute ?? nextQuarter());
-  const [end, setEnd] = useState(() => (existing ? existing.startMinute + existing.duration : start + 60) % 1440);
+  const [start, setStart] = useState(() =>
+    !existing ? nextQuarter() : toToday ? startToday(existing, tasks, hidden) : existing.startMinute
+  );
+  const [end, setEnd] = useState(() => (start + (existing?.duration ?? 60)) % 1440);
   const [notes, setNotes] = useState(existing?.raw.description ?? '');
   const [repeat, setRepeat] = useState(before);
   const [alarm, setAlarm] = useState(existing?.raw.alarm?.enabled ?? false);
@@ -62,7 +78,7 @@ export function TaskSheet({ visible, existing, tasks, hidden, series, onClose }:
   const [asking, setAsking] = useState(false);
 
   // Editing keeps the task on its own day.
-  const day = existing?.start ?? new Date();
+  const day = existing && !toToday ? existing.start : new Date();
   const range = rangeOn(day, start, end);
 
   /** Wraps a setter so changing anything clears the last error. */
@@ -88,7 +104,7 @@ export function TaskSheet({ visible, existing, tasks, hidden, series, onClose }:
       );
       if (clash) return `This overlaps with your repeating task "${clash.taskTitle}" (${repeatLabel(clash.days)}).`;
     }
-    if (existing) return null;
+    if (existing && !toToday) return null;
     // A repeat that skips today can't clash with today's tasks.
     if (repeat && !repeat.days.includes(isoWeekday(day))) return null;
     return findOverlap(range.start, range.end, tasks, hidden);
@@ -108,7 +124,10 @@ export function TaskSheet({ visible, existing, tasks, hidden, series, onClose }:
     try {
       const date = dateKey(day);
       const seriesId = existing?.raw.series;
-      if (!existing) {
+      if (existing && toToday) {
+        await api.updateTask(existing.id, { ...input, date });
+        message = `"${input.taskTitle}" is on today's clock.`;
+      } else if (!existing) {
         if (repeat) {
           const { task } = await api.createSeries({ ...input, ...repeat, startDate: date });
           if (!task) message = `Saved · repeats ${repeatLabel(repeat.days)}`;
@@ -156,12 +175,12 @@ export function TaskSheet({ visible, existing, tasks, hidden, series, onClose }:
   return (
     <Sheet
       visible={visible}
-      title={existing ? 'Edit task' : 'New task'}
+      title={toToday ? 'Do it today' : existing ? 'Edit task' : 'New task'}
       onClose={() => !saving && onClose()}
       footer={
         <View style={{ gap: space.sm }}>
           <ErrorNote message={error} />
-          <Button label={existing ? 'Save changes' : 'Add task'} icon={existing ? 'check' : 'add'} loading={saving} onPress={submit} />
+          <Button label={toToday ? 'Move to today' : existing ? 'Save changes' : 'Add task'} icon={toToday ? 'today' : existing ? 'check' : 'add'} loading={saving} onPress={submit} />
         </View>
       }
     >
@@ -205,7 +224,7 @@ export function TaskSheet({ visible, existing, tasks, hidden, series, onClose }:
         <Field label="Notes" placeholder="Optional" value={notes} onChangeText={edit(setNotes)} multiline autoCapitalize="sentences" />
       </Panel>
 
-      <RepeatField value={repeat} day={day} onChange={edit(setRepeat)} />
+      {!toToday && <RepeatField value={repeat} day={day} onChange={edit(setRepeat)} />}
 
       <Panel style={{ gap: space.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>

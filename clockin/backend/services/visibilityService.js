@@ -36,10 +36,14 @@ const audienceFilter = async (viewerId) => ({
   $or: [{ audience: { $ne: 'friends' } }, { userId: { $in: [viewerId, ...(await friendIds(viewerId))] } }],
 });
 
+// The ones of these posts the viewer may see
+const visiblePosts = async (ids, viewerId) =>
+  Post.find({ _id: { $in: ids }, userId: { $nin: await hiddenAuthorIds(viewerId) }, ...(await audienceFilter(viewerId)) }).lean();
+
 // Blocked people's comments are left out.
 const withoutBlocked = (comments, blocked) => {
   const hidden = new Set(blocked.map(String));
   return comments.filter((c) => !hidden.has(String(c.userId)));
 };
 
-module.exports = { canSeePostsOf, hiddenAuthorIds, requireVisiblePost, audienceFilter, withoutBlocked };
+module.exports = { canSeePostsOf, hiddenAuthorIds, requireVisiblePost, visiblePosts, audienceFilter, withoutBlocked };

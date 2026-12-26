@@ -16,6 +16,8 @@ export type Task = {
   audience?: Audience;
   song?: Song | null;
   place?: string | null;
+  /** Friends who were there */
+  people?: Tagged[];
   completedAt?: string;
   /** The user's local day, "YYYY-MM-DD"; older tasks only have createdAt */
   date?: string;
@@ -27,7 +29,7 @@ export type Task = {
 };
 
 export type TaskInput = Pick<Task, 'taskTitle' | 'category' | 'timeRange'> & { description?: string; alarm?: Alarm };
-export type TaskUpdate = Partial<TaskInput & Pick<Task, 'status' | 'images' | 'setPublic' | 'audience' | 'song' | 'place' | 'completedAt'>>;
+export type TaskUpdate = Partial<TaskInput & Pick<Task, 'status' | 'images' | 'setPublic' | 'audience' | 'song' | 'place' | 'people' | 'completedAt' | 'date'>>;
 
 /** Days are 1 = Monday … 7 = Sunday; endDate is "YYYY-MM-DD" or null. */
 export type RepeatRule = { days: number[]; endDate: string | null };
@@ -67,6 +69,9 @@ export type User = {
   categories: Category[];
 };
 
+/** Someone tagged in a post */
+export type Tagged = Pick<User, '_id' | 'username' | 'firstName' | 'lastName' | 'profilePicture'>;
+
 export type Comment = {
   _id: string;
   userId: string;
@@ -101,9 +106,13 @@ export type Post = {
   timeRange: string;
   description?: string;
   images: string[];
+  /** The order you gave the photos of a post of several tasks */
+  photoOrder?: string[];
   song?: Song;
   /** A name the author chose, not coordinates */
   place?: string;
+  /** Friends the author tagged */
+  people?: Tagged[];
   likes: number;
   likedBy: string[];
   comments: Comment[];
@@ -146,8 +155,8 @@ export type Status = { character?: CharacterKind; category: { key: string; name:
 /** Something someone did that you might want to know about. */
 export type Notification = {
   _id: string;
-  /** follow: started following you; accepted: let you follow them */
-  kind: 'follow' | 'accepted' | 'like' | 'comment' | 'moment';
+  /** follow: started following you; accepted: let you follow them; tag: tagged you in a post */
+  kind: 'follow' | 'accepted' | 'like' | 'comment' | 'moment' | 'tag';
   from: Pick<User, '_id' | 'username' | 'firstName' | 'lastName' | 'profilePicture'>;
   postId?: string;
   momentId?: string;
@@ -159,3 +168,15 @@ export type Notification = {
   read: boolean;
   createdAt: string;
 };
+
+/** One message in a chat. `post` is null when it's gone or you can't see it. */
+export type Message = {
+  _id: string;
+  /** Who sent it */
+  from: string;
+  text: string;
+  post?: { _id: string; title: string; image?: string; username: string } | null;
+  createdAt: string;
+};
+
+export type Chat = { person: Person; last: Message; unread: number };

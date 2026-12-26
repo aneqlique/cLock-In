@@ -1,6 +1,8 @@
 const express = require('express');
 const {
   getPosts,
+  getPost,
+  removeMyTag,
   createOrUpdatePost,
   createGroupPost,
   updatePost,
@@ -22,8 +24,11 @@ router.post('/', authMiddleware, createOrUpdatePost);
 // Post several tasks together
 router.post('/group', authMiddleware, createGroupPost);
 
-// Change or take down one of your posts
-router.route('/:postId').put(authMiddleware, updatePost).delete(authMiddleware, deletePost);
+// One post, or change or take down one of yours
+router.route('/:postId').get(authMiddleware, getPost).put(authMiddleware, updatePost).delete(authMiddleware, deletePost);
+
+// Take your own tag off a post
+router.delete('/:postId/tag', authMiddleware, removeMyTag);
 
 // Toggle like on a post
 router.post('/:postId/like', authMiddleware, toggleLike);

@@ -11,11 +11,15 @@ import { HeaderPanel, Screen } from '@/components/Screen';
 import { Sheet, SheetOption } from '@/components/Sheet';
 import { Text } from '@/components/Text';
 import { CharacterPicker } from '@/features/character/CharacterPicker';
+import { ClockColorPicker } from '@/features/settings/ClockColorPicker';
+import { DeleteAccountSheet } from '@/features/settings/DeleteAccountSheet';
+import { FeedbackSheet } from '@/features/settings/FeedbackSheet';
 import { ClockStylePicker } from '@/features/settings/ClockStylePicker';
 import { EditProfileSheet } from '@/features/social/EditProfileSheet';
 import type { NotificationSettings } from '@/lib/types';
 import { useCategories } from '@/state/data';
 import { useSession, useUser } from '@/state/session';
+import { useStepsChoice } from '@/state/steps';
 import { useTheme, type ThemeMode } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 
@@ -28,7 +32,10 @@ export default function SettingsScreen() {
   const { updateUser, signOut } = useSession();
   const { mode, setMode } = useTheme();
   const { categories } = useCategories();
+  const steps = useStepsChoice();
   const [editing, setEditing] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [pickingRingtone, setPickingRingtone] = useState(false);
   const notifications: NotificationSettings = {
     ...{ enabled: true, taskReminders: true, socialInteractions: true, ringtone: 'default' },
@@ -106,6 +113,10 @@ export default function SettingsScreen() {
               <ClockStylePicker />
             </View>
             <View>
+              <FieldLabel>Clock color</FieldLabel>
+              <ClockColorPicker />
+            </View>
+            <View>
               <FieldLabel>Character</FieldLabel>
               <CharacterPicker value={user.character} onChange={(character) => void save({ character })} width={92} />
             </View>
@@ -141,17 +152,33 @@ export default function SettingsScreen() {
             hint={user.shareStatus === false ? 'Only you see your character' : 'Friends see the kind of task you are on, never its name'}
             right={<Toggle label="Share my status with friends" value={user.shareStatus !== false} onChange={(shareStatus) => void save({ shareStatus })} />}
           />
+          {steps.choice !== undefined && steps.choice !== 'unavailable' && (
+            <Row
+              icon="directions-walk"
+              title="Count my steps"
+              hint="Shown to you only, and kept on this phone"
+              right={<Toggle label="Count my steps" value={steps.choice === 'on'} onChange={(on) => void steps.choose(on)} />}
+            />
+          )}
           <Row icon="block" title="Blocked accounts" onPress={() => router.push('/blocked')} />
+        </Section>
+
+        <Section title="Help">
+          <Row icon="chat-bubble-outline" title="Send feedback" hint="Something broken, confusing or missing" onPress={() => setWriting(true)} />
+          <Row icon="policy" title="Privacy and rules" hint="What we keep, and who sees it" onPress={() => router.push('/privacy')} />
         </Section>
 
         <Panel>
           <Row icon="logout" title="Log out" danger onPress={logOut} />
+          <Row icon="delete-outline" title="Delete my account" danger onPress={() => setDeleting(true)} />
         </Panel>
         <Text variant="small" muted center style={{ paddingVertical: space.lg }}>
           cLock-In · v{Constants.expoConfig?.version ?? ''}
         </Text>
       </Screen>
 
+      <FeedbackSheet visible={writing} onClose={() => setWriting(false)} />
+      <DeleteAccountSheet visible={deleting} onClose={() => setDeleting(false)} />
       <EditProfileSheet visible={editing} onClose={() => setEditing(false)} />
       <Sheet visible={pickingRingtone} onClose={() => setPickingRingtone(false)} title="Select ringtone" size="fit">
         {RINGTONES.map((r) => (

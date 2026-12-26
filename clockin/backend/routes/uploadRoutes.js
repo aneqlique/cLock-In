@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const { uploadImages } = require('../controllers/uploadController');
 const authMiddleware = require('../middleware/authMiddleware');
+const { createUploadLimiter } = require('../middleware/rateLimit');
 const { HttpError } = require('../utils/http');
 
 const router = express.Router();
@@ -21,6 +22,6 @@ const upload = multer({
   }
 });
 
-router.post('/', authMiddleware, upload.array('images', 10), uploadImages);
+router.post('/', authMiddleware, createUploadLimiter(), upload.array('images', 10), uploadImages);
 
 module.exports = router;

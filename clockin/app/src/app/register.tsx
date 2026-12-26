@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, TextInput, View } from 'react-native';
@@ -38,6 +39,10 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const errors = validate(form);
+  const [invite, setInvite] = useState('');
+  // Without an answer, the server still says so when a code is missing
+  const { data } = useQuery({ queryKey: ['sign-up'], queryFn: api.signUpInfo });
+  const inviteOnly = !!data?.inviteOnly;
 
   const toLogin = () => (router.canGoBack() ? router.back() : router.replace('/login'));
 
@@ -49,8 +54,12 @@ export default function RegisterScreen() {
       inputs.current[invalid]?.focus();
       return;
     }
+    if (inviteOnly && !invite.trim()) {
+      setError('Enter your invite code.');
+      return;
+    }
     if (!agree) {
-      setError('Please agree to the Terms of Service and Privacy Policy.');
+      setError('Please agree to the privacy page and rules.');
       return;
     }
     Keyboard.dismiss();
@@ -60,6 +69,7 @@ export default function RegisterScreen() {
     try {
       await api.register({
         firstName: form.firstName.trim(), lastName: form.lastName.trim(), email: form.email.trim(), username, password: form.password,
+        ...(inviteOnly && { inviteCode: invite.trim() }),
       });
     } catch (e) {
       setError(`Sign up failed. ${errorMessage(e)}`);
@@ -114,11 +124,12 @@ export default function RegisterScreen() {
       <Field label="Username" icon="alternate-email" autoComplete="username-new" {...plain} {...bind('username')} />
       <Field label="Password" icon="lock-outline" secureTextEntry autoComplete="new-password" {...plain} {...bind('password')} />
       <Field label="Confirm password" icon="lock-outline" secureTextEntry autoComplete="new-password" {...plain} {...bind('confirm')} />
+      {inviteOnly && <Field label="Invite code" icon="vpn-key" value={invite} onChangeText={setInvite} {...plain} />}
       <Tap
         haptic
         scaleTo={0.98}
         accessibilityRole="checkbox"
-        accessibilityLabel="I agree to the Terms of Service and Privacy Policy"
+        accessibilityLabel="I agree to the privacy page and rules"
         accessibilityState={{ checked: agree }}
         onPress={() => {
           setAgree(!agree);
@@ -129,7 +140,10 @@ export default function RegisterScreen() {
         <View style={{ width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: agree ? c.accent : c.circle, borderWidth: 1.5, borderColor: agree ? c.accent : c.outline }}>
           {agree && <Icon name="check" size={18} color={c.onAccent} />}
         </View>
-        <Text muted style={{ flex: 1 }}>I agree to the Terms of Service and Privacy Policy</Text>
+        <Text muted style={{ flex: 1 }}>I agree to the privacy page and rules</Text>
+      </Tap>
+      <Tap hitSlop={8} accessibilityRole="link" onPress={() => router.push('/privacy')} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
+        <Text variant="label">Read them</Text>
       </Tap>
       <ErrorNote message={error} />
       <Button label="Create account" loading={loading} onPress={submit} />

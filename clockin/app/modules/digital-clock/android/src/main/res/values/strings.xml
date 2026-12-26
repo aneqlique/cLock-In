@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="digital_clock_name">Digital clock and tasks</string>
+  <string name="digital_clock_about">The time, with what you\'re doing now and what\'s next.</string>
+  <string name="digital_clock_until">Until %1$s</string>
+  <string name="digital_clock_next">Next · %1$s</string>
+  <string name="digital_clock_count">%1$d of %2$d tasks</string>
+  <string name="digital_clock_all_done">All done for today</string>
+  <string name="digital_clock_nothing">Nothing planned yet</string>
+  <string name="digital_clock_plan">Tap to plan your day</string>
+</resources>

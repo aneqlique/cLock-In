@@ -11,6 +11,9 @@ const userSchema = new mongoose.Schema({
   // type: { type: String, enum: ['admin', 'editor', 'viewer'], default: 'editor' }, // Default to 'editor'
   username: { type: String, required: true, unique: true },
   password: { type: String, required: true, select: false },
+  // Logins from before this stop working
+  passwordChangedAt: { type: Date },
+  suspended: { type: Boolean },
   // address: { type: String, required: true },
   // isActive: { type: Boolean, default: true },
   profilePicture: { type: String, default: '' },
@@ -51,7 +54,7 @@ const userSchema = new mongoose.Schema({
   },
 }, {
   // Never send the password hash to clients
-  toJSON: { transform: (_, ret) => { delete ret.password; return ret; } },
+  toJSON: { transform: (_, ret) => { delete ret.password; delete ret.passwordChangedAt; delete ret.suspended; return ret; } },
 });
 
 module.exports = mongoose.model.userSchema || mongoose.model('User', userSchema);

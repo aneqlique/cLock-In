@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { songSchema, placeField } = require('./extras');
+const { songSchema, placeField, peopleField } = require('./extras');
 
 const commentSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -47,8 +47,11 @@ const postSchema = new mongoose.Schema({
   timeRange: { type: String, required: true },
   description: { type: String },
   images: [String],
+  // The author's own order for the photos of a post of several tasks
+  photoOrder: [String],
   song: songSchema,
   place: placeField,
+  people: peopleField,
   likes: { type: Number, default: 0 },
   likedBy: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   comments: [commentSchema],

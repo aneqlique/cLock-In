@@ -6,6 +6,7 @@ import { api, errorMessage } from '@/api';
 import { CircleButton, Icon } from '@/components/buttons';
 import { Creature } from '@/components/Creature';
 import { EmptyState, Skeleton, confirm, toast } from '@/components/feedback';
+import { Row } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { HeaderPanel, Screen } from '@/components/Screen';
 import { Tap } from '@/components/Tap';
@@ -15,14 +16,19 @@ import { Dial } from '@/features/clock/Dial';
 import { NowCard } from '@/features/clock/NowCard';
 import { OverdueSheet } from '@/features/clock/OverdueSheet';
 import { ScopeSheet } from '@/features/clock/ScopeSheet';
+import { useSkin } from '@/features/clock/skins';
 import { TaskCard } from '@/features/clock/TaskCard';
 import { TaskSheet } from '@/features/clock/TaskSheet';
 import { useFinishTask } from '@/features/clock/useFinishTask';
 import { useHiddenTasks } from '@/features/clock/useHiddenTasks';
 import { useOverdue } from '@/features/clock/useOverdue';
+import { StepsLine } from '@/features/health/StepsLine';
 import { JournalEntrySheet } from '@/features/journal/JournalEntrySheet';
+import { BellButton } from '@/features/notifications/BellButton';
+import { cardFromDay, type CardInfo } from '@/features/share/cards';
+import { CardSheet, PictureButton } from '@/features/share/CardSheet';
 import { formatClock, formatDay, greeting, isSameDay } from '@/lib/dates';
-import { isActiveAt, isOnClock, sortForClock, type ClockTask } from '@/lib/tasks';
+import { isActiveAt, isOnClock, missedTasks, sortForClock, type ClockTask } from '@/lib/tasks';
 import type { Task } from '@/lib/types';
 import { setShowCharacter, useClockStyle, useShowCharacter } from '@/state/clockStyle';
 import { useCategories, useClockTasks, useNow, usePatchTask, useRefreshTasks, useSeries } from '@/state/data';
@@ -49,21 +55,24 @@ export default function ClockScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [editor, setEditor] = useState<{ key: number; open: boolean; task: ClockTask | null }>({ key: 0, open: false, task: null });
   const [deleting, setDeleting] = useState<ClockTask | null>(null);
-  const [journalTask, setJournalTask] = useState<Task | null>(null);
+  const [dayCard, setDayCard] = useState<CardInfo | null>(null);
+  const [journalTask, setJournalTask] = useState<{ task: Task; editing: boolean } | null>(null);
 
   // Earlier days' tasks leave the clock at midnight.
   const onClock = useMemo(() => clockTasks.filter((t) => isOnClock(t, now)), [clockTasks, now]);
   const visible = useMemo(() => sortForClock(onClock.filter((t) => !hidden.has(t.id))), [onClock, hidden]);
+  const missed = useMemo(() => missedTasks(clockTasks, now), [clockTasks, now]);
   const hiddenToday = onClock.filter((t) => hidden.has(t.id));
   const current = visible.find((t) => isActiveAt(t, now)) ?? null;
   const next =
     visible.filter((t) => !t.done && t.start > now).sort((a, b) => a.start.getTime() - b.start.getTime())[0] ?? null;
   // Only asks while the Clock itself is in view: iOS can't open a sheet over another one
   const focused = useIsFocused();
+  const skin = useSkin({ tasks: showCharacter ? onClock : visible, current: showCharacter ? (onClock.find((t) => isActiveAt(t, now)) ?? null) : current, now, style: showCharacter ? undefined : style });
   const use24h = useUse24h();
   const { overdue, markAsked } = useOverdue(user._id, clockTasks, now);
   const [addingPhotos, setAddingPhotos] = useState(false);
-  const asking = focused && overdue.length > 0 && !editor.open && !deleting && !journalTask && !addingPhotos;
+  const asking = focused && overdue.length > 0 && !editor.open && !deleting && !journalTask && !addingPhotos && !dayCard;
   const loadFailed = isError && !clockTasks.length;
 
   const openEditor = async (task: ClockTask | null) => {
@@ -98,7 +107,7 @@ export default function ClockScreen() {
   const finish = async (task: ClockTask, at?: Date) => {
     const updated = await finishTask(task, at);
     if (updated && !task.done) {
-      toast(`Nice! "${task.title}" is done.`, at ? undefined : { label: 'Add to journal', onPress: () => setJournalTask(updated) });
+      toast(`Nice! "${task.title}" is done.`, at ? undefined : { label: 'Add to journal', onPress: () => setJournalTask({ task: updated, editing: true }) });
     }
   };
 
@@ -151,21 +160,22 @@ export default function ClockScreen() {
                 {showCharacter ? undefined : <Creature width={29} color={c.text} handColor={c.circle} />}
               </CircleButton>
             }
-            right={<CircleButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />}
+            right={<BellButton />}
           />
         }
       >
-        <Panel padded={false} style={{ alignItems: 'center', padding: space.md, paddingBottom: space.xl, gap: space.lg }}>
+        <Panel padded={false} style={{ alignItems: 'center', padding: space.md, paddingBottom: space.lg, gap: space.md }}>
           {showCharacter ? (
             <CharacterFace size={dialSize} tasks={onClock} now={now} />
           ) : (
             <Dial size={dialSize} style={style} tasks={visible} current={current} next={next} now={now} onTaskPress={openEditor} />
           )}
+          <StepsLine />
           <Progress tasks={visible} />
           <Legend tasks={visible} />
         </Panel>
 
-        <NowCard current={current} next={next} now={now} onDone={toggle} onPhotos={setAddingPhotos} />
+        <NowCard skin={skin} current={current} next={next} now={now} onDone={toggle} onPhotos={setAddingPhotos} />
 
         <Tap
           haptic
@@ -195,6 +205,11 @@ export default function ClockScreen() {
               <Text variant="label" muted>Show {hiddenToday.length} hidden</Text>
             </Tap>
           )}
+          {visible.length > 0 && (
+            <View style={{ marginLeft: hiddenToday.length ? undefined : 'auto' }}>
+              <PictureButton size={40} label="Share your day" onPress={() => setDayCard(cardFromDay(visible, now))} />
+            </View>
+          )}
         </View>
 
         {isPending ? (
@@ -217,10 +232,23 @@ export default function ClockScreen() {
               current={t.id === current?.id}
               onToggle={() => toggle(t)}
               onEdit={() => openEditor(t)}
+              // An empty entry opens ready to fill in
+              onJournal={() => setJournalTask({ task: t.raw, editing: !t.raw.images?.length && !t.raw.description })}
               onDelete={() => askDelete(t)}
               onHide={() => hideTask(t)}
             />
           ))
+        )}
+
+        {missed.length > 0 && (
+          <Panel style={{ marginTop: space.md, paddingVertical: space.md, paddingHorizontal: space.lg }}>
+            <Row
+              icon="history"
+              title="From earlier days"
+              hint={missed.length === 1 ? '1 unfinished task' : `${missed.length} unfinished tasks`}
+              onPress={() => router.push('/missed')}
+            />
+          </Panel>
         )}
       </Screen>
 
@@ -255,7 +283,8 @@ export default function ClockScreen() {
         onClose={() => markAsked(overdue)}
         onAllowed={() => void refresh()}
       />
-      <JournalEntrySheet task={journalTask} startEditing onClose={() => setJournalTask(null)} />
+      <CardSheet card={dayCard} onClose={() => setDayCard(null)} />
+      <JournalEntrySheet task={journalTask?.task ?? null} startEditing={journalTask?.editing} onClose={() => setJournalTask(null)} />
     </>
   );
 }

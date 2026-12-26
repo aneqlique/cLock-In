@@ -8,6 +8,7 @@ import { HeaderPanel } from '@/components/Screen';
 import { useFollowRequests } from '@/features/social/people';
 import { MomentsStrip } from '@/features/moments/MomentsStrip';
 import { useMoments } from '@/features/moments/moments';
+import { BellButton } from '@/features/notifications/BellButton';
 import { NewPostButton } from '@/features/social/NewPostButton';
 import { PostList } from '@/features/social/PostList';
 import type { FeedScope } from '@/lib/types';
@@ -34,6 +35,7 @@ export default function FeedScreen() {
           title="Feed"
           subtitle={SCOPES[scope].subtitle}
           left={<CircleButton icon="person-search" label="Find people" onPress={findPeople} />}
+          right={<BellButton />}
         />
       }
       top={

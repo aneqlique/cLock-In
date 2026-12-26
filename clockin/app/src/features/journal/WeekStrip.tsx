@@ -4,14 +4,13 @@ import { ArrowButton } from '@/components/fields';
 import { Panel } from '@/components/Panel';
 import { Tap } from '@/components/Tap';
 import { Text } from '@/components/Text';
-import { MONTHS, MONTHS_LONG, addDays, dateKey, formatDay, isSameDay, isoWeekday, startOfDay } from '@/lib/dates';
+import { MONTHS, MONTHS_LONG, addDays, dateKey, formatDay, isSameDay, isoWeekday, startOfDay, weekStart } from '@/lib/dates';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 
 const EARLIEST = new Date(2020, 0, 6); // a Monday
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-const weekStart = (d: Date) => addDays(d, 1 - isoWeekday(d));
 // Rounded, because a week with a clock change isn't exactly 7 × 24 hours
 const weeksBetween = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / WEEK_MS);
 

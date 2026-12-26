@@ -7,7 +7,7 @@ import { radius, space } from '@/theme/tokens';
 import { Text } from './Text';
 
 /** Space to leave at the bottom of tab screens for the floating nav panel. */
-export const NAV_SPACE = 104;
+export const NAV_SPACE = 80;
 
 /**
  * For a list under a HeaderPanel (itself inside `OverList`): it reaches up behind the
