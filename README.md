@@ -56,6 +56,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **A clock with a face.** The cLock-In creature lives in the middle of the dial, and the hands on its nose show the real time. It's beige by day, deeper in the evening and dark at night, and turns pale olive when everything is done. Prefer it plain? Switch to the **classic** dial.
 - **"Right now" card.** Shows the current task, the time left, a **Mark done** button and a camera button to **add photos while you're at it**, or your free time and what's next.
 - **"Did you finish this?"** When a task's time is over and it isn't marked done, the app asks, and a notification can too. Marking a task done before it starts asks first.
+- **From earlier days.** Tasks you left unfinished in the last two weeks wait below today's list. Mark one done on the day it was planned for, move it to a free time today, or let it go.
 - **Tap an arc to edit it.** The dial and the task list stay in sync.
 - **Daily progress.** A greeting, today's date, and a "3 of 5 done" progress bar.
 - **Smart task list.**
@@ -79,6 +80,7 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 
 ### Journal
 - Every completed task becomes a **journal entry**, grouped by the day you finished it.
+- **Your week.** See how much time went to each category and each day, and how that compares with the week before. It counts the planned time of finished tasks.
 - **Swipeable week view** with dots on days that have entries, plus a **month view** where each day shows its latest photo or category. Tap a day to see its entries.
 - **Search across all entries** by title, category, notes, time or date.
 - Add up to **10 photos per entry** (stored on Cloudinary), edit details, or delete. Photos are shrunk and stripped of location data before they are uploaded.
@@ -124,7 +126,8 @@ A world where everyday routines feel **intentional and shareable**: where a stud
 - **Friends** see your character on your profile and next to your photo in the Moments row. They see the kind of task ("Working"), **never its name**, and you can turn this off in Settings.
 
 ### Home screen widgets
-- Four separate widgets for **iPhone and Android**: a **sticky-note to-do list**, the **cute clock** with your day on it, the **latest moment** from a friend, and **your character**.
+- Four separate widgets for **iPhone and Android**: a **sticky-note to-do list**, the **cute clock** with your day on it, the **latest moment** from a friend, and **you and your friends** as characters.
+- The friends widget shows one friend at a time, or a grid once you have four or more. Tap to open a profile, or tap the arrow to see more friends without opening the app.
 - They update when you use the app, and now and then in the background. On iPhone, the clock's hand also moves by itself.
 - Logging out clears them.
 
@@ -304,6 +307,7 @@ cd clockin/app && npm test && npm run typecheck    # date, repeat and reminder r
 - [x] Moments and streaks
 - [x] Separate widgets for iPhone and Android
 - [x] Month view in the Journal, and check-ins for tasks whose time is over
+- [x] Unfinished tasks from earlier days, and a weekly overview
 - [x] Notifications page, setup for new accounts and swipeable moments
 - [x] A 3D character that dresses for the current task
 - [x] Notifications tab with task alerts
