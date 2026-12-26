@@ -1,14 +1,18 @@
 const express = require('express');
-const { createUser, loginUser, getMe, updateUser, deleteUser } = require('../controllers/userController');
+const { signUpInfo, createUser, loginUser, getMe, updateUser, deleteUser } = require('../controllers/userController');
+const { forgotPassword, resetPassword } = require('../controllers/passwordController');
 const authMiddleware = require('../middleware/authMiddleware');
-const { createAuthLimiter } = require('../middleware/rateLimit');
+const { createAuthLimiter, createResetLimiter, createSignUpLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
 const authLimiter = createAuthLimiter();
 
-router.post('/', authLimiter, createUser);
+router.get('/sign-up', signUpInfo);
+router.post('/', authLimiter, createSignUpLimiter(), createUser);
+router.post('/forgot', createResetLimiter(), forgotPassword);
+router.post('/reset', authLimiter, resetPassword);
 router.post('/login', authLimiter, loginUser);
 router.get('/me', authMiddleware, getMe);
-router.route('/:id').put(authMiddleware, updateUser).delete(authMiddleware, deleteUser);
+router.route('/:id').put(authMiddleware, updateUser).delete(authLimiter, authMiddleware, deleteUser);
 
 module.exports = router;

@@ -5,7 +5,9 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "reports": "node scripts/reports.js",
+    "backup": "node scripts/backup.js"
   },
   "keywords": [],
   "author": "",
@@ -22,11 +24,15 @@
     "mongodb": "^7.7.0",
     "mongoose": "^8.19.2",
     "multer": "^2.0.2",
-    "multer-storage-cloudinary": "^4.0.0"
+    "multer-storage-cloudinary": "^4.0.0",
+    "nodemailer": "^11.4.0"
   },
   "devDependencies": {
     "mongodb-memory-server": "^12.1.0",
     "nodemon": "^3.1.10",
     "supertest": "^7.3.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

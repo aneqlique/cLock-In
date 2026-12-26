@@ -1,11 +1,16 @@
 // Runs against a throwaway in-memory MongoDB, never the one in .env.
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const zlib = require('node:zlib');
 const mongoose = require('mongoose');
 const request = require('supertest');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
 process.env.JWT_SECRET = 'test-secret';
+for (const name of ['AUTH_LIMIT', 'SIGNUP_LIMIT', 'RESET_LIMIT', 'REPORT_LIMIT', 'REQUEST_LIMIT']) process.env[name] = '100000';
 const app = require('../app');
 const User = require('../models/User');
 const Post = require('../models/Post');
@@ -16,18 +21,25 @@ const Series = require('../models/Series');
 const Follow = require('../models/Follow');
 const Block = require('../models/Block');
 const Message = require('../models/Message');
+const Report = require('../models/Report');
+const Feedback = require('../models/Feedback');
+const PasswordReset = require('../models/PasswordReset');
+const cloudinary = require('../config/cloudinary');
+const mail = require('../utils/mail');
+const { takeDown } = require('../services/reportService');
+const { backup } = require('../scripts/backup');
 
 let mongo;
 before(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
-  await Promise.all([User.init(), Task.init(), Follow.init(), Block.init()]); // unique indexes
+  await Promise.all([User.init(), Task.init(), Follow.init(), Block.init(), Report.init(), PasswordReset.init()]); // unique indexes
 });
 after(async () => {
   await mongoose.disconnect();
   await mongo?.stop();
 });
-beforeEach(() => Promise.all([User.deleteMany(), Task.deleteMany(), Post.deleteMany(), Series.deleteMany(), Follow.deleteMany(), Block.deleteMany(), Moment.deleteMany(), Message.deleteMany(), Notification.deleteMany()]));
+beforeEach(() => Promise.all([User.deleteMany(), Task.deleteMany(), Post.deleteMany(), Series.deleteMany(), Follow.deleteMany(), Block.deleteMany(), Moment.deleteMany(), Message.deleteMany(), Notification.deleteMany(), Report.deleteMany(), Feedback.deleteMany(), PasswordReset.deleteMany()]));
 
 const signUp = async (username) => {
   const profile = { firstName: 'Test', lastName: 'User', username, email: `${username}@example.com` };
@@ -159,12 +171,12 @@ test('likes toggle, comments validate, and deleting an account cleans up', async
   await bo.api('post', `/posts/${post._id}/comment`, { comment: { a: 1 } }).expect(400);
   await bo.api('post', `/posts/${post._id}/comment`, { comment: 'Nice!' }).expect(200);
 
-  await bo.api('delete', `/users/${bo.id}`).expect(200);
+  await bo.api('delete', `/users/${bo.id}`, { password: 'secret1' }).expect(200);
   const cleaned = await Post.findById(post._id);
   assert.equal(cleaned.likes, 0);
   assert.equal(cleaned.comments.length, 0);
 
-  await ana.api('delete', `/users/${ana.id}`).expect(200);
+  await ana.api('delete', `/users/${ana.id}`, { password: 'secret1' }).expect(200);
   assert.equal(await Post.countDocuments(), 0);
   assert.equal(await Task.countDocuments(), 0);
 });
@@ -284,7 +296,7 @@ test('people search matches names and usernames, safely', async () => {
   for (const q of ['', 'b', '.*', 'bo-b', 'ana', 'example.com']) assert.deepEqual(await find(q), [], q);
 
   await ana.api('post', `/people/${bo.id}/follow`).expect(200);
-  await bo.api('delete', `/users/${bo.id}`).expect(200);
+  await bo.api('delete', `/users/${bo.id}`, { password: 'secret1' }).expect(200);
   assert.equal(await Follow.countDocuments(), 0);
 });
 
@@ -668,7 +680,7 @@ test('notifications cover follows, likes, comments and moments, and drop what wa
 
   await ana.api('post', `/people/${bo.id}/block`).expect(200);
   assert.deepEqual(await kinds(ana), []);
-  await bo.api('delete', `/users/${bo.id}`).expect(200);
+  await bo.api('delete', `/users/${bo.id}`, { password: 'secret1' }).expect(200);
   assert.equal(await Notification.countDocuments({ $or: [{ from: bo.id }, { to: bo.id }] }), 0);
 });
 
@@ -838,11 +850,174 @@ test('friends can be tagged, are told once, and can take their tag off', async (
   assert.equal((await told()).length, 1);
   await ana.api('delete', `/people/${bo.id}/follow`).expect(200);
   await ana.api('put', `/posts/${group._id}`, { caption: 'Hi', people: [bo.id] }).expect(200);
-  await bo.api('delete', `/users/${bo.id}`).expect(200);
+  await bo.api('delete', `/users/${bo.id}`, { password: 'secret1' }).expect(200);
   assert.deepEqual((await ana.api('get', `/posts/${group._id}`).expect(200)).body.people, []);
 });
 
+test('people can report what they can see, and it can be taken down', async () => {
+  const [ana, bo, cy] = [await signUp('ana'), await signUp('bo'), await signUp('cy')];
+  await befriend(ana, bo);
+  const task = await makeTask(ana);
+  await ana.api('put', `/tasks/${task._id}`, { status: 'completed', description: 'Rude', setPublic: true, audience: 'friends' }).expect(200);
+  const post = await Post.findOne();
+  const report = (user, body) => user.api('post', '/reports', { reason: 'bullying', ...body });
+
+  await report(bo, { kind: 'post', id: post._id, details: 'Not nice' }).expect(201);
+  await report(bo, { kind: 'post', id: post._id, reason: 'spam' }).expect(201); // the same one again
+  assert.equal(await Report.countDocuments(), 1);
+  const saved = await Report.findOne().lean();
+  assert.equal(saved.reason, 'spam');
+  assert.equal(String(saved.about), ana.id);
+  assert.match(saved.text, /Rude/);
+
+  await report(cy, { kind: 'post', id: post._id }).expect(404); // friends only
+  await report(ana, { kind: 'post', id: post._id }).expect(400); // her own
+  await report(bo, { kind: 'post', id: post._id, reason: 'boring' }).expect(400);
+  await report(bo, { kind: 'constructor', id: post._id }).expect(400);
+  await report(bo, { kind: 'comment', id: post._id }).expect(400);
+
+  await ana.api('post', `/posts/${post._id}/comment`, { comment: 'Mean' }).expect(200);
+  const comment = (await Post.findById(post._id)).comments[0];
+  await report(bo, { kind: 'comment', id: comment._id, postId: post._id }).expect(201);
+  const today = new Date().toISOString().slice(0, 10);
+  const moment = (await ana.api('post', '/moments', { taskId: task._id, image: 'https://x.test/a.jpg', date: today }).expect(201)).body;
+  await report(bo, { kind: 'moment', id: moment._id }).expect(201);
+  await report(cy, { kind: 'moment', id: moment._id }).expect(404);
+  const message = (await ana.api('post', `/messages/${bo.id}`, { text: 'Hey you' }).expect(201)).body;
+  await report(bo, { kind: 'message', id: message._id }).expect(201);
+  await report(cy, { kind: 'message', id: message._id }).expect(404);
+  await report(cy, { kind: 'person', id: ana.id }).expect(201);
+
+  for (const r of await Report.find()) await takeDown(r);
+  assert.equal(await Post.countDocuments(), 0);
+  assert.equal(await Moment.countDocuments(), 0);
+  assert.equal(await Message.countDocuments(), 0);
+  assert.equal((await Task.findById(task._id)).setPublic, false);
+  await ana.api('get', '/users/me').expect(401); // suspended
+  await request(app).post('/api/users/login').send({ username: 'ana', password: 'secret1' }).expect(403);
+});
+
+test('feedback has a sender and crashes never do', async () => {
+  const ana = await signUp('ana');
+  await ana.api('post', '/reports/feedback', { text: 'Love it', app: '2.0.0 ios' }).expect(201);
+  await ana.api('post', '/reports/feedback', { text: ' ' }).expect(400);
+  await ana.api('post', '/reports/crash', { text: 'x'.repeat(900), stack: { $gt: '' } }).expect(201);
+  await request(app).post('/api/reports/crash').send({}).expect(201);
+  assert.equal(String((await Feedback.findOne({ kind: 'feedback' })).from), ana.id);
+  const crash = await Feedback.findOne({ kind: 'crash' }).lean();
+  assert.equal(crash.from, undefined);
+  assert.equal(crash.stack, undefined);
+  assert.equal(crash.text.length, 300);
+  await request(app).post('/api/reports/feedback').send({ text: 'Hi' }).expect(401);
+});
+
+test('a forgotten password can be changed with a code from an email', async () => {
+  const ana = await signUp('ana');
+  const forgot = (email) => request(app).post('/api/users/forgot').send({ email });
+  const reset = (code, password = 'changed1') => request(app).post('/api/users/reset').send({ email: 'ANA@example.com', code, password });
+  await forgot('ana@example.com').expect(400); // no email service yet
+
+  const sent = [];
+  const real = { ...mail };
+  Object.assign(mail, { ready: () => true, send: async (m) => sent.push(m) });
+  const wait = async (n) => { for (let i = 0; i < 100 && sent.length < n; i++) await new Promise((d) => setTimeout(d, 20)); };
+  try {
+    const known = await forgot('ana@example.com').expect(200);
+    const unknown = await forgot('nobody@example.com').expect(200);
+    assert.deepEqual(known.body, unknown.body);
+    await wait(1);
+    await forgot('ana@example.com').expect(200); // too soon for another
+    await new Promise((d) => setTimeout(d, 200));
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, 'ana@example.com');
+    const [code] = sent[0].text.match(/\d{8}/);
+    const wrong = code === '00000000' ? '00000001' : '00000000';
+
+    await reset(code, 'abc').expect(400);
+    await reset({ $gt: '' }).expect(400);
+    await reset(wrong).expect(400);
+    await User.updateOne({ _id: ana.id }, { $set: { passwordChangedAt: new Date(0) } });
+    await new Promise((d) => setTimeout(d, 1100)); // logins only know whole seconds
+    assert.equal((await reset(code).expect(200)).body.username, 'ana');
+    await reset(code).expect(400); // works once
+    await ana.api('get', '/users/me').expect(401); // logged out everywhere
+    await request(app).post('/api/users/login').send({ username: 'ana', password: 'secret1' }).expect(401);
+    await request(app).post('/api/users/login').send({ username: 'ana', password: 'changed1' }).expect(200);
+
+    // Five wrong tries use a code up, and so does time
+    await PasswordReset.deleteMany();
+    await forgot('ana@example.com').expect(200);
+    await wait(2);
+    const [second] = sent[1].text.match(/\d{8}/);
+    await PasswordReset.updateOne({}, { $set: { tries: 5 } });
+    await reset(second).expect(400);
+    await PasswordReset.updateOne({}, { $set: { tries: 0, sentAt: new Date(Date.now() - 16 * 60000) } });
+    await reset(second).expect(400);
+  } finally {
+    Object.assign(mail, real);
+  }
+});
+
+test('an invite code keeps strangers out, and sign-ups are limited', async () => {
+  const info = async () => (await request(app).get('/api/users/sign-up').expect(200)).body;
+  const join = (username, inviteCode) =>
+    request(app).post('/api/users').send({ firstName: 'T', lastName: 'U', username, email: `${username}@example.com`, password: 'secret1', inviteCode });
+  assert.deepEqual(await info(), { inviteOnly: false });
+  process.env.INVITE_CODE = 'Capy';
+  try {
+    assert.deepEqual(await info(), { inviteOnly: true });
+    await join('ana').expect(403);
+    await join('ana', { $ne: '' }).expect(403);
+    await join('ana', ' capy ').expect(201);
+    process.env.SIGNUP_LIMIT = '1';
+    await join('bo', 'capy').expect(429);
+  } finally {
+    delete process.env.INVITE_CODE;
+    process.env.SIGNUP_LIMIT = '100000';
+  }
+});
+
+test('deleting an account needs the password, and takes the photos along', async () => {
+  const ana = await signUp('ana');
+  await ana.api('delete', `/users/${ana.id}`).expect(403);
+  await ana.api('delete', `/users/${ana.id}`, { password: 'nope' }).expect(403);
+  const { api } = cloudinary;
+  const real = api.delete_resources_by_prefix;
+  const asked = [];
+  process.env.CLOUDINARY_API_SECRET = 'x';
+  api.delete_resources_by_prefix = async (prefix) => {
+    asked.push(prefix);
+    return asked.length === 1 ? { partial: true, deleted: { a: 'deleted' } } : { deleted: {} };
+  };
+  try {
+    await ana.api('delete', `/users/${ana.id}`, { password: 'secret1' }).expect(200);
+  } finally {
+    api.delete_resources_by_prefix = real;
+    delete process.env.CLOUDINARY_API_SECRET;
+  }
+  assert.deepEqual(asked, [`clockin_tasks/${ana.id}/`, `clockin_tasks/${ana.id}/`]);
+  await ana.api('get', '/users/me').expect(401);
+});
+
+test('a backup holds everything, for your eyes only', async () => {
+  await makeTask(await signUp('ana'));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'clockin-'));
+  try {
+    const { file, counts } = await backup(folder);
+    assert.equal(counts.users, 1);
+    assert.equal(counts.tasks, 1);
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    const saved = mongoose.mongo.BSON.EJSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString());
+    assert.equal(saved.users[0].username, 'ana');
+    assert.ok(saved.users[0]._id instanceof mongoose.mongo.BSON.ObjectId);
+  } finally {
+    fs.rmSync(folder, { recursive: true });
+  }
+  await request(app).get('/api/health').expect(200);
+});
+
 test('repeated failed logins are slowed down', async () => {
+  delete process.env.AUTH_LIMIT;
   let last;
   for (let i = 0; i < 25; i++) {
     last = await request(app).post('/api/users/login').send({ username: 'ana', password: 'nope' });

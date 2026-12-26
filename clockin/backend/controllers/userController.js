@@ -9,6 +9,11 @@ const Post = require('../models/Post');
 const Follow = require('../models/Follow');
 const Block = require('../models/Block');
 const Series = require('../models/Series');
+const Report = require('../models/Report');
+const Feedback = require('../models/Feedback');
+const PasswordReset = require('../models/PasswordReset');
+const { deletePhotosOf } = require('../services/photoService');
+const { hashPassword } = require('../utils/passwords');
 const { HttpError, pick } = require('../utils/http');
 
 const REGISTER_FIELDS = ['firstName', 'lastName', 'email', 'username'];
@@ -26,21 +31,25 @@ const EDITABLE_FIELDS = [
   'character',
   'timeZone',
 ];
-const MIN_PASSWORD_LENGTH = 6;
 
 const requireSelf = (req) => {
   if (req.params.id !== req.user.id) throw new HttpError(403, 'Not authorized');
 };
 
+// With an INVITE_CODE, only people who have it can sign up
+const isInvited = (code) => {
+  const needed = process.env.INVITE_CODE?.trim().toLowerCase();
+  return !needed || (typeof code === 'string' && code.trim().toLowerCase() === needed);
+};
+const signUpInfo = (req, res) => res.json({ inviteOnly: !isInvited() });
+
 const createUser = async (req, res) => {
-  const { password } = req.body || {};
-  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-    throw new HttpError(400, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
-  }
+  const { password, inviteCode } = req.body || {};
+  if (!isInvited(inviteCode)) throw new HttpError(403, "That invite code isn't right.");
   const user = await User.create({
     ...pick(req.body, REGISTER_FIELDS),
     onboarded: false,
-    password: await bcrypt.hash(password, 10),
+    password: await hashPassword(password),
   });
   res.status(201).json(user);
 };
@@ -56,6 +65,8 @@ const loginUser = async (req, res) => {
   if (!user || !(await bcrypt.compare(password, user.password))) {
     throw new HttpError(401, 'Wrong username or password.');
   }
+
+  if (user.suspended) throw new HttpError(403, 'This account is suspended.');
 
   const token = jwt.sign({ id: user._id, user: user.username }, process.env.JWT_SECRET, { expiresIn: '7d' });
   res.json({
@@ -100,10 +111,14 @@ const updateUser = async (req, res) => {
   res.json(user);
 };
 
-// Deletes the account and everything it left behind.
+// Deletes the account and everything it left behind. Asks for the password, so a borrowed phone isn't enough.
 const deleteUser = async (req, res) => {
   requireSelf(req);
   const userId = req.user.id;
+  const { password } = req.body || {};
+  const user = await User.findById(userId).select('+password');
+  if (typeof password !== 'string' || !(await bcrypt.compare(password, user.password))) throw new HttpError(403, 'Wrong password.');
+  await deletePhotosOf(userId);
   await Series.deleteMany({ user: userId });
   await Task.deleteMany({ user: userId });
   await Post.deleteMany({ userId });
@@ -115,8 +130,11 @@ const deleteUser = async (req, res) => {
   await Block.deleteMany({ $or: [{ from: userId }, { to: userId }] });
   await Post.updateMany({ 'comments.userId': userId }, { $pull: { comments: { userId } } });
   await Post.updateMany({ likedBy: userId }, { $pull: { likedBy: userId }, $inc: { likes: -1 } });
+  await Report.deleteMany({ $or: [{ from: userId }, { about: userId }] });
+  await Feedback.deleteMany({ from: userId });
+  await PasswordReset.deleteMany({ user: userId });
   await User.findByIdAndDelete(userId);
   res.json({ message: 'User deleted successfully' });
 };
 
-module.exports = { createUser, loginUser, getMe, updateUser, deleteUser };
+module.exports = { signUpInfo, createUser, loginUser, getMe, updateUser, deleteUser };
